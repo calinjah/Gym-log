@@ -5,6 +5,8 @@ import {
   deletePlan,
   finishSession,
   isExerciseUsed,
+  moveEarlyWorkout,
+  nextPlannedDay,
   parseData,
   pinPastDays,
   planCompletedOn,
@@ -301,6 +303,55 @@ describe('calendar scheduling', () => {
     expect(planCompletedOn(d, p.id, '2026-10-09')).toBe(true)
     expect(planCompletedOn(d, p.id, '2026-10-08')).toBe(false)
     expect(planCompletedOn(d, 'other', '2026-10-09')).toBe(false)
+  })
+
+  it('finds the next planned day after today, within a week', () => {
+    const a = plan({ weekdays: [0, 2] }) // Mondays and Wednesdays
+    const b = plan()
+    const d = data({ plans: [a, b], schedule: { '2026-10-10': b.id, '2026-10-12': null } })
+    expect(nextPlannedDay(d, today)).toEqual({ day: '2026-10-10', plan: b }) // a one-off counts
+    delete d.schedule['2026-10-10']
+    expect(nextPlannedDay(d, today)).toEqual({ day: '2026-10-14', plan: a }) // the skipped Monday doesn't
+    a.weekdays = [4] // only Fridays: today is not "next"
+    expect(nextPlannedDay(d, today)).toEqual({ day: '2026-10-16', plan: a })
+    a.weekdays = []
+    expect(nextPlannedDay(d, today)).toBeNull()
+  })
+
+  const doneToday = (planId: string) => session({ planId, startedAt: new Date(`${today}T08:00:00`).toISOString() })
+
+  it('doing the next planned workout early moves it to today', () => {
+    const a = plan({ weekdays: [0] })
+    const d = data({ plans: [a], sessions: [doneToday(a.id)] })
+    moveEarlyWorkout(d, today)
+    expect(scheduledPlan(d, today, today)).toBe(a)
+    expect(scheduledPlan(d, monday, today)).toBeNull()
+    expect(scheduledPlan(d, '2026-10-19', today)).toBe(a) // the repeat carries on
+  })
+
+  it('an early workout on a day with its own plan keeps that plan and clears the early one’s day', () => {
+    const a = plan({ weekdays: [4] }) // today
+    const b = plan({ weekdays: [0] })
+    const d = data({ plans: [a, b], sessions: [doneToday(a.id), doneToday(b.id)] })
+    moveEarlyWorkout(d, today)
+    expect(scheduledPlan(d, today, today)).toBe(a)
+    expect(scheduledPlan(d, monday, today)).toBeNull()
+  })
+
+  it('leaves the calendar alone for today’s own plan, another plan, an empty workout, or a workout dated another day', () => {
+    const a = plan({ weekdays: [4] }) // today
+    const b = plan({ weekdays: [0] }) // next up
+    const c = plan()
+    for (const s of [
+      doneToday(a.id),
+      doneToday(c.id),
+      session({ startedAt: new Date(`${today}T08:00:00`).toISOString() }),
+      session({ planId: b.id, startedAt: new Date('2026-10-08T08:00:00').toISOString() }),
+    ]) {
+      const d = data({ plans: [a, b, c], sessions: [s] })
+      moveEarlyWorkout(d, today)
+      expect(d.schedule).toEqual({})
+    }
   })
 })
 

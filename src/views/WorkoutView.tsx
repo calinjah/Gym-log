@@ -7,7 +7,20 @@ import { DELOAD_EFFORT, isDeloadWeek } from '../deload'
 import { EFFORT } from '../generator'
 import { GeneratorView } from './GeneratorView'
 import { finishWorkout } from '../progression'
-import { deletePlan, exerciseMap, newId, planCompletedOn, scheduledPlan, startPlan, startSession, toggleWeekday, type Update } from '../store'
+import {
+  deletePlan,
+  exerciseMap,
+  moveEarlyWorkout,
+  newId,
+  nextPlannedDay,
+  planCompletedOn,
+  scheduledPlan,
+  startPlan,
+  startSession,
+  toggleWeekday,
+  weekdayOf,
+  type Update,
+} from '../store'
 import type { Data, Session } from '../types'
 
 type Props = { data: Data; update: Update }
@@ -33,7 +46,10 @@ export function WorkoutView({ data, update }: Props) {
     const sets = active.entries.flatMap((e) => e.sets)
     const unticked = sets.filter((s) => !s.done).length
     const finish = (keepUnticked: boolean) => {
-      update((d) => finishWorkout(d, keepUnticked))
+      update((d) => {
+        finishWorkout(d, keepUnticked)
+        moveEarlyWorkout(d, dayKey(new Date()))
+      })
       setConfirmingFinish(false)
     }
     const askToFinish = () => (unticked > 0 ? setConfirmingFinish(true) : finish(true))
@@ -160,6 +176,8 @@ export function WorkoutView({ data, update }: Props) {
 
   const exercises = exerciseMap(data)
   const todaysPlan = scheduledPlan(data, today, today)
+  const todayDone = todaysPlan !== null && planCompletedOn(data, todaysPlan.id, today)
+  const nextUp = todaysPlan === null || todayDone ? nextPlannedDay(data, today) : null
 
   return (
     <>
@@ -169,7 +187,7 @@ export function WorkoutView({ data, update }: Props) {
             Today: <strong>{todaysPlan.name || 'Untitled plan'}</strong>
             {todaysPlan.dayType && isDeloadWeek(data.programmeStart, today) && <span className="tag">deload week</span>}
           </span>
-          {planCompletedOn(data, todaysPlan.id, today) ? (
+          {todayDone ? (
             <span className="completed">✓ Completed</span>
           ) : (
             <button
@@ -180,6 +198,21 @@ export function WorkoutView({ data, update }: Props) {
               Start
             </button>
           )}
+        </div>
+      )}
+      {nextUp && (
+        <div className="card next-up">
+          <span>
+            Next up ({WEEKDAYS[weekdayOf(nextUp.day)]}): <strong>{nextUp.plan.name || 'Untitled plan'}</strong>
+            {nextUp.plan.dayType && isDeloadWeek(data.programmeStart, today) && <span className="tag">deload week</span>}
+          </span>
+          <button
+            className="primary"
+            disabled={nextUp.plan.entries.length === 0}
+            onClick={() => update((d) => startPlan(d, nextUp.plan, today))}
+          >
+            Start now
+          </button>
         </div>
       )}
       {data.progressNotes.length > 0 && (

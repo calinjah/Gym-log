@@ -71,6 +71,22 @@ test.describe('calendar and weekly repeats', () => {
     await expect(page.locator('.today-plan').getByRole('button', { name: 'Start' })).toHaveCount(0)
   })
 
+  test('doing the next planned workout early moves it to today', async ({ page }) => {
+    await openApp(page, appData({ plans: [planOf('pb', 'Pull B', pushUps, [0])] })) // Mondays; today is Friday
+    await expect(page.locator('.today-plan')).toHaveCount(0)
+    await expect(page.locator('.next-up')).toContainText('Next up (Mon): Pull B')
+    await page.locator('.next-up').getByRole('button', { name: 'Start now' }).click()
+    await page.getByRole('button', { name: 'Finish & save' }).click()
+    await page.getByRole('button', { name: 'Yes, save them as done' }).click()
+
+    await expect(page.locator('.today-plan')).toContainText('Today: Pull B')
+    await expect(page.locator('.today-plan')).toContainText('✓ Completed')
+    await expect(page.locator('.next-up')).toHaveCount(0) // Monday is no longer due
+    expect((await saved(page)).schedule).toEqual({ '2026-10-09': 'pb', '2026-10-12': null })
+    await tab(page, 'History')
+    await expect(page.locator('.calendar-day.planned:not(.outside)')).toHaveText(['9', '19', '26'])
+  })
+
   test('one plan per weekday: giving a day to another plan takes it off the first', async ({ page }) => {
     await openApp(page, appData({ plans: [planOf('pa', 'Push A', pushUps, [4]), planOf('pb', 'Pull B', pushUps)] }))
     await page.locator('.plan', { hasText: 'Pull B' }).getByRole('button', { name: 'Edit' }).click()

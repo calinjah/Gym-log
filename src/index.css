@@ -650,19 +650,22 @@ input[type='date']::-webkit-date-and-time-value {
   border: 2px solid var(--danger);
   color: var(--danger);
 }
-.today-plan {
+.today-plan,
+.next-up {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   border-color: var(--accent);
 }
-.today-plan .tag {
+.today-plan .tag,
+.next-up .tag {
   display: block;
   width: fit-content;
   margin: 6px 0 0;
 }
-.today-plan button {
+.today-plan button,
+.next-up button {
   flex-shrink: 0;
   white-space: nowrap;
   font-size: 0.9rem;

@@ -295,6 +295,31 @@ export function deletePlan(d: Data, planId: string, today: string) {
   d.plans = d.plans.filter((p) => p.id !== planId)
 }
 
+/** The first day after today, within a week, that has a plan, with that plan; null if none. */
+export function nextPlannedDay(data: Data, today: string): { day: string; plan: Plan } | null {
+  for (let n = 1; n <= 7; n++) {
+    const day = addDays(today, n)
+    const plan = scheduledPlan(data, day, today)
+    if (plan) return { day, plan }
+  }
+  return null
+}
+
+/**
+ * After finishing a workout: if it was the next planned workout, done early today, take it off its
+ * own day (so that day isn't due or missed) and, if today had no plan, put it on today.
+ */
+export function moveEarlyWorkout(d: Data, today: string) {
+  const session = d.sessions[d.sessions.length - 1]
+  if (!session.planId || dayKey(new Date(session.startedAt)) !== today) return
+  const todays = scheduledPlan(d, today, today)
+  if (todays?.id === session.planId) return
+  const next = nextPlannedDay(d, today)
+  if (next?.plan.id !== session.planId) return
+  setDayPlan(d, next.day, null, today)
+  if (!todays) setDayPlan(d, today, session.planId, today)
+}
+
 /** Whether a workout started from this plan was finished on this day (yyyy-mm-dd). */
 export function planCompletedOn(data: Data, planId: string, day: string): boolean {
   return data.sessions.some((s) => s.planId === planId && dayKey(new Date(s.startedAt)) === day)
