@@ -53,11 +53,22 @@ export function WorkoutView({ data, update }: Props) {
       setConfirmingFinish(false)
     }
     const askToFinish = () => (unticked > 0 ? setConfirmingFinish(true) : finish(true))
+    const discard = () =>
+      update((d) => {
+        d.active = null
+        d.restUntil = null
+        d.hold = null
+      })
+    const askToDiscard = () => confirm('Discard this workout? It will not be saved.') && discard()
+    const back = () => (unticked < sets.length ? askToDiscard() : discard()) // nothing ticked: nothing to lose
 
     return (
       <>
         <div className="workout-bar">
           <div className="workout-bar-row">
+            <button className="workout-bar-back" aria-label="Back" onClick={back}>
+              ‹
+            </button>
             <button className="workout-bar-name" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>
               <strong>{active.name || 'Untitled workout'}</strong>
               <small>
@@ -95,14 +106,7 @@ export function WorkoutView({ data, update }: Props) {
         <div className="row actions">
             <button
               className="danger"
-              onClick={() =>
-                confirm('Discard this workout? It will not be saved.') &&
-                update((d) => {
-                  d.active = null
-                  d.restUntil = null
-                  d.hold = null
-                })
-              }
+              onClick={askToDiscard}
             >
               Discard
             </button>

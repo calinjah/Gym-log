@@ -75,6 +75,29 @@ test.describe('logging a workout', () => {
     expect(d.sessions).toEqual([])
   })
 
+  test('Back leaves a workout with nothing ticked straight away, without saving it', async ({ page }) => {
+    const dialogs = acceptDialogs(page)
+    await openApp(page, appData({ plans: [planOf('pa', 'Push A', [entry('lib-push-up', [{ reps: 10, done: false }])])] }))
+    await page.locator('.plan').getByRole('button', { name: 'Start' }).click()
+    await page.locator('.workout-bar').getByRole('button', { name: 'Back' }).click()
+    await expect(page.getByText('No workout in progress.')).toBeVisible()
+    expect(dialogs).toEqual([])
+    const d = await saved(page)
+    expect(d.active).toBeNull()
+    expect(d.sessions).toEqual([])
+  })
+
+  test('Back asks first once a set is ticked', async ({ page }) => {
+    const dialogs = acceptDialogs(page)
+    await openApp(page, appData({ plans: [planOf('pa', 'Push A', [entry('lib-push-up', [{ reps: 10, done: false }, { reps: 10, done: false }])])] }))
+    await page.locator('.plan').getByRole('button', { name: 'Start' }).click()
+    await page.getByLabel('Set 1 done').click()
+    await page.locator('.workout-bar').getByRole('button', { name: 'Back' }).click()
+    expect(dialogs[0]).toContain('Discard')
+    await expect(page.getByText('No workout in progress.')).toBeVisible()
+    expect((await saved(page)).sessions).toEqual([])
+  })
+
   test('shows last time’s sets and pre-fills them for a repeated exercise', async ({ page }) => {
     await openApp(page, appData({ sessions: [finished('s1', 'Old', '2026-10-05T18:00:00+01:00', [entry('lib-pull-up', [{ reps: 8, weight: 5 }, { reps: 7, weight: 5 }])])] }))
     await page.getByRole('button', { name: 'Start empty workout' }).click()

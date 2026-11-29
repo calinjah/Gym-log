@@ -873,6 +873,14 @@ input[type='date']::-webkit-date-and-time-value {
   align-items: center;
   gap: 12px;
 }
+.workout-bar-back {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.6rem;
+  line-height: 1;
+}
 .workout-bar-name {
   flex: 1;
   min-width: 0;

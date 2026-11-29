@@ -5,7 +5,7 @@ A personal workout tracker that runs in the browser (phone or desktop). No accou
 ## Features
 
 - **Log workouts**: start a workout, add exercises, and add as many sets as you like, each with its own weight and reps (or seconds for holds such as planks or L-sits).
-- **Tick off sets**: during a workout, tick each set as you finish it. If you finish with unticked sets, you choose whether to save them or leave them out.
+- **Tick off sets**: during a workout, tick each set as you finish it. If you finish with unticked sets, you choose whether to save them or leave them out. Changed your mind? The ‹ button at the top leaves without saving (it asks first once a set is ticked).
 - **Supersets & circuits**: tap **+ Link as superset** between two exercises to group them (labelled A1, A2…); linking a third makes it a **circuit**. Ticking a set in a superset skips the rest so you go straight to the next exercise; the rest starts after the last one.
 - **Rest timer**: ticking a set starts a countdown (rest time set per exercise, default 90 s) with −15/+15/Skip, and beeps when it ends. The beep volume is adjustable in Settings, with a *Test beep* button.
 - **Works offline**: after the first visit the app is stored on the device, so it opens without signal. Updates download in the background and apply the next time it opens.
