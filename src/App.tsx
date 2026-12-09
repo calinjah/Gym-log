@@ -6,6 +6,7 @@ import { ExercisesView } from './views/ExercisesView'
 import { HistoryView } from './views/HistoryView'
 import { SettingsView } from './views/SettingsView'
 import { WorkoutView } from './views/WorkoutView'
+import { useWakeLock } from './wakeLock'
 
 const TABS = ['Workout', 'History', 'Exercises', 'Settings'] as const
 type Tab = (typeof TABS)[number]
@@ -16,12 +17,13 @@ const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 export default function App() {
   const [data, update] = useData()
   const [tab, setTab] = useState<Tab>('Workout')
+  const screenMayLock = useWakeLock(data.active !== null) // on every tab, for the whole workout
 
   return (
     <>
       <main>
         <h1>{tab}</h1>
-        {tab === 'Workout' && <WorkoutView data={data} update={update} />}
+        {tab === 'Workout' && <WorkoutView data={data} update={update} screenMayLock={screenMayLock} />}
         {tab === 'History' && <HistoryView data={data} update={update} onStarted={() => setTab('Workout')} />}
         {tab === 'Exercises' && <ExercisesView data={data} update={update} />}
         {tab === 'Settings' && <SettingsView data={data} update={update} />}

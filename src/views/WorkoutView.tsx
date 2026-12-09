@@ -23,11 +23,11 @@ import {
 } from '../store'
 import type { Data, Session } from '../types'
 
-type Props = { data: Data; update: Update }
+type Props = { data: Data; update: Update; screenMayLock: string | null } // why the screen may lock mid-workout
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-export function WorkoutView({ data, update }: Props) {
+export function WorkoutView({ data, update, screenMayLock }: Props) {
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null)
   const [generating, setGenerating] = useState(false)
   const [confirmingFinish, setConfirmingFinish] = useState(false)
@@ -83,6 +83,7 @@ export function WorkoutView({ data, update }: Props) {
             <div style={{ width: `${sets.length === 0 ? 0 : Math.round(((sets.length - unticked) / sets.length) * 100)}%` }} />
           </div>
         </div>
+        {screenMayLock && <p className="muted small">The screen may lock: {screenMayLock}</p>}
         {dayType && <p className="muted small">{active.deload ? DELOAD_EFFORT : EFFORT[dayType]}</p>}
         <WorkoutEditor data={data} update={update} workout={active} edit={editActive} live showDetails={detailsOpen}>
           <SessionDateField session={active} edit={editActive} />
