@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { endHold, GET_READY_MS, nextSet, setDone, startHold } from './sets'
+import { endHold, GET_READY_MS, nextSet, setDone, startHold, upNext } from './sets'
 import { data, entry, session, set } from './test/fixtures'
 
 const T = 1_000_000
@@ -54,6 +54,20 @@ describe('the next set to do', () => {
   it('is null when nothing is left below, even if a set further up was skipped', () => {
     const entries = [entry('lib-pull-up', [open]), entry('lib-dip', [ticked])]
     expect(nextSet(entries, 1)).toBeNull()
+  })
+})
+
+describe('up next during a rest', () => {
+  const open = set(10, 0, false)
+  const ticked = set(10, 0, true)
+
+  it('is the first set still to do, in workout order', () => {
+    const entries = [entry('lib-pull-up', [ticked, ticked]), entry('lib-dip', [ticked, open, open])]
+    expect(upNext(entries)).toEqual({ entry: 1, set: 1 })
+  })
+
+  it('is null once every set is ticked', () => {
+    expect(upNext([entry('lib-pull-up', [ticked])])).toBeNull()
   })
 })
 

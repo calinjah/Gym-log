@@ -42,9 +42,11 @@ A personal calisthenics workout tracker for one person, used from the iPhone Hom
 
 ## 3. Rest timer
 
-**Behaviour:** Ticking a set starts a countdown (per-exercise rest, default 90 s) shown above the tabs, with −15 / +15 / Skip, and beeps at the end.
+**Behaviour:** Ticking a set starts a countdown (per-exercise rest, default 90 s) shown above the tabs, with −15 / +15 / Skip, and beeps at the end. Under it, the bar names the next set, e.g. "Next: Pull-up set 2, 10 reps".
 
 **Acceptance criteria**
+- "Next" is the first set still to do, in workout order, with its weight and reps or seconds (and "each side"); it updates as sets are ticked or edited during the rest.
+- No "Next" line once every set is ticked.
 - The timer survives a reload and keeps counting from the real time.
 - Unticking the set that started it stops it.
 - Beep volume is set in Settings with a Test beep button.
@@ -53,6 +55,8 @@ A personal calisthenics workout tracker for one person, used from the iPhone Hom
 - Reopened more than 5 s after it ended: cleared quietly, no late beep.
 - iPhone audio is "ambient" so music keeps playing; if the phone paused the app's audio, the beep is dropped unless audio restarts within 1 s (never played late on the next tap).
 - Safari on iPhone can't vibrate; the beep is silent with the side switch on silent.
+- A set skipped further up is named as next (the scroll after a tick doesn't go back to it).
+- A long exercise name is cut with "…" so the line stays on one row on a 320 px screen.
 
 ## 4. Supersets and circuits
 

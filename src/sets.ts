@@ -37,6 +37,18 @@ export function nextSet(entries: ExerciseEntry[], i: number): { entry: number; s
   return null
 }
 
+/**
+ * The set the rest bar names as next: the first one still to do, in workout order. During a rest (which starts
+ * after a whole round of a superset) this is where `nextSet` leads too, unless a set further up was skipped.
+ */
+export function upNext(entries: ExerciseEntry[]): { entry: number; set: number } | null {
+  for (const [e, entry] of entries.entries()) {
+    const set = entry.sets.findIndex((s) => !s.done)
+    if (set !== -1) return { entry: e, set }
+  }
+  return null
+}
+
 /** Start holding set j of exercise i: a get-ready countdown, then its target seconds. Stops any rest. */
 export function startHold(d: Data, i: number, j: number, now: number) {
   const startsAt = now + GET_READY_MS

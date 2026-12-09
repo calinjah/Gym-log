@@ -235,6 +235,30 @@ test.describe('rest timer and supersets', () => {
   })
 })
 
+test.describe('up next in the rest bar', () => {
+  test('the rest bar names the next set, round again in a superset, and nothing after the last', async ({ page }) => {
+    const plan = planOf('p1', 'Pulls', [
+      entry('lib-pull-up', [{ reps: 8 }, { reps: 6 }]),
+      entry('lib-parallel-bar-dip', [{ reps: 10, weight: 5 }, { reps: 10, weight: 5 }], { supersetWithPrevious: true }),
+    ])
+    await openApp(page, appData({ plans: [plan] }))
+    await page.locator('.plan').getByRole('button', { name: 'Start' }).click()
+    const [pulls, dips] = [page.locator('.entry').nth(0), page.locator('.entry').nth(1)]
+    const timer = page.getByRole('timer')
+
+    await pulls.getByLabel('Set 1 done').click()
+    await dips.getByLabel('Set 1 done').click()
+    await expect(timer).toContainText('Next: Pull-up set 2, 6 reps')
+
+    await pulls.getByLabel('Set 2 done').click()
+    await expect(timer).toContainText('Next: Parallel Bar Dip set 2, 5 kg × 10 reps')
+
+    await page.locator('.entry').getByLabel('Set 2 done').click() // the pull-ups folded away: only the dips are open
+    await expect(timer).toContainText('Rest')
+    await expect(timer).not.toContainText('Next')
+  })
+})
+
 test.describe('one side at a time', () => {
   test('one-leg, one-arm and side-to-side exercises say the amount is for each side', async ({ page }) => {
     await openApp(page)

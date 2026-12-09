@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { timerDoneAlert } from '../sound'
 import type { Update } from '../store'
 
-type Props = { restUntil: number; beepVolume: number; update: Update }
+type Props = { restUntil: number; next: string | null; beepVolume: number; update: Update } // next: the set to do after the rest
 
 const LATE_MS = 5000 // reopened long after the timer ended: clear it quietly
 
-export function RestTimer({ restUntil, beepVolume, update }: Props) {
+export function RestTimer({ restUntil, next, beepVolume, update }: Props) {
   const [now, setNow] = useState(Date.now)
 
   useEffect(() => {
@@ -35,6 +35,7 @@ export function RestTimer({ restUntil, beepVolume, update }: Props) {
       <button onClick={() => shift(-15)}>−15</button>
       <button onClick={() => shift(15)}>+15</button>
       <button onClick={() => update((d) => void (d.restUntil = null))}>Skip</button>
+      {next && <small className="rest-next">Next: {next}</small>}
     </div>
   )
 }

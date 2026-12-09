@@ -13,7 +13,7 @@ Each feature's behaviour, acceptance criteria and edge cases are in [PRD.md](PRD
 - [x] **Supersets & circuits**: tap **+ Link as superset** between two exercises to group them (labelled A1, A2…); linking a third makes it a **circuit**. Ticking a set in a superset skips the rest so you go straight to the next exercise; the rest starts after the last one.
 - [x] **Jump to the next set**: when you tick a set (or a hold ticks itself), the app scrolls the next set to do into view if it's off screen: in a superset that's the next exercise, then back to the first for the next round. Unticking leaves the page where it is.
 - [x] **Screen stays on**: during a workout the phone's screen doesn't dim or lock (iOS 18.4 or later on iPhone), on any tab, until you finish or discard it. If the phone refuses (e.g. in Low Power Mode), the workout says so and tries again on your next tap.
-- [x] **Rest timer**: ticking a set starts a countdown (rest time set per exercise, default 90 s) with −15/+15/Skip, and beeps when it ends. The beep volume is adjustable in Settings, with a *Test beep* button.
+- [x] **Rest timer**: ticking a set starts a countdown (rest time set per exercise, default 90 s) with −15/+15/Skip, and beeps when it ends. Under it, the bar names what's next, e.g. *Next: Pull-up set 2, 10 reps* (the first set still to do). The beep volume is adjustable in Settings, with a *Test beep* button.
 - [x] **Works offline**: after the first visit the app is stored on the device, so it opens without signal. Updates download in the background and apply the next time it opens.
 - [x] **Weekly programme generator** (Workout tab → *Generate a weekly programme*): pick 2–4 training days, 45 or 60 minutes, your level and equipment. Rules-based, offline:
   - The week mixes goals (undulating periodisation): **Strength** (4×5, harder variations, skill block first), **Muscle** (3×10 push/pull supersets) and **Endurance** (short circuits of 3 exercises, 15 reps / 45 s holds). 2 days = Strength + Muscle full body; 3 days adds Endurance; 4 days = upper/lower split.
@@ -55,7 +55,6 @@ _Nothing right now._
 
 Ideas offered and not built yet; none is decided.
 
-- [ ] **Next set in the rest bar**: show what's coming ("Next: Pull-up set 2, 10 reps").
 - [ ] **Warm-up labels**: warm-ups are labelled A1–A5 as if they were a circuit.
 - [ ] **One "⋯" button per exercise** for reorder, remove, Easier and Harder, so long names don't wrap and the workout is shorter.
 - [ ] **Today's plan as the main action** on the Workout tab, with "Start empty workout" made less prominent.
@@ -64,6 +63,7 @@ Ideas offered and not built yet; none is decided.
 - [ ] **"under 1 min"** instead of "0 min" in History.
 - [ ] **Clearer backup wording**: "Save a backup" / "Restore" instead of "Export/Import data (JSON)".
 - [ ] **Tab bar icons**.
+- [ ] **"Exercises" tab label wraps** onto two lines on a 320 px-wide screen.
 - [ ] **How-to tips** for each exercise.
 - [ ] **Effort per set** (reps in reserve), used by progression.
 - [ ] **Workout summary** when you finish.

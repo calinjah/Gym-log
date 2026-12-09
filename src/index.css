@@ -409,8 +409,9 @@ input[type='date']::-webkit-date-and-time-value {
   right: 0;
   bottom: calc(53px + env(safe-area-inset-bottom));
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   padding: 8px 16px;
   background: var(--accent);
   color: var(--accent-text);
@@ -419,6 +420,12 @@ input[type='date']::-webkit-date-and-time-value {
 .rest-timer span {
   flex: 1;
   font-size: 1.1rem;
+}
+.rest-timer .rest-next {
+  flex-basis: 100%; /* its own line under the countdown and buttons */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis; /* a long name stays on one line */
 }
 .rest-timer button {
   padding: 6px 10px;
