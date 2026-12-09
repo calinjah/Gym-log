@@ -1,8 +1,8 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { formatDate, formatSet } from '../format'
 import { SECTION_LABELS } from '../labels'
 import { countsEachSide } from '../library'
-import { setDone, startHold } from '../sets'
+import { nextSet, setDone, startHold } from '../sets'
 import { unlockAudio } from '../sound'
 import { beats, personalBest } from '../stats'
 import { endsGroup, groupName, groupSize, linkedToPrevious, supersetLabels } from '../superset'
@@ -12,6 +12,24 @@ import type { Data, Exercise, SetEntry, Workout } from '../types'
 import { ExerciseBrowser } from './ExerciseBrowser'
 import { ExerciseForm } from './ExerciseForm'
 import { NumberField } from './NumberField'
+
+/**
+ * Scroll set `set` of exercise `entry` to the middle of the space between the workout's top bar and the bars
+ * fixed at the bottom (rest or hold timer, tabs), unless it is already fully in that space.
+ */
+function bringIntoView(entry: number, set: number) {
+  const row = document.querySelector(`[data-set="${entry}-${set}"]`)
+  if (!row) throw new Error(`Set ${set + 1} of exercise ${entry + 1} isn't on screen`)
+  const bar = document.querySelector('.workout-bar')
+  if (!bar) throw new Error('No workout bar')
+  const top = bar.getBoundingClientRect().bottom
+  const bottom = Math.min(
+    ...[...document.querySelectorAll('.rest-timer, .hold-timer, .tabs')].map((el) => el.getBoundingClientRect().top),
+  )
+  const { top: rowTop, bottom: rowBottom } = row.getBoundingClientRect()
+  if (rowTop >= top && rowBottom <= bottom) return
+  window.scrollBy({ top: (rowTop + rowBottom) / 2 - (top + bottom) / 2, behavior: 'smooth' })
+}
 
 type Props = {
   data: Data
@@ -33,6 +51,20 @@ export function WorkoutEditor({ data, update, workout, edit, live, showDetails, 
   const sectioned = workout.entries.some((e) => e.section !== null)
   // A hold remembers its set by position, so exercises and sets can't move or go while one runs.
   const holding = live && data.hold !== null
+
+  // After a set is ticked (by hand, or by a hold reaching its end), bring the next set to do into view: in a
+  // superset that is the next exercise, which is often below the screen. Runs after the tick has re-rendered.
+  const justTicked = useRef<number | null>(null) // the exercise whose set was just ticked
+  const lastHold = useRef(data.hold)
+  useEffect(() => {
+    const hold = lastHold.current
+    lastHold.current = data.hold
+    if (live && hold && !data.hold && workout.entries[hold.entry].sets[hold.set].done) justTicked.current = hold.entry
+    if (justTicked.current === null) return
+    const next = nextSet(workout.entries, justTicked.current)
+    justTicked.current = null
+    if (next) bringIntoView(next.entry, next.set)
+  })
 
   // Only a live workout tracks progress; sets added anywhere else count as done.
   const newSet = (from: Omit<SetEntry, 'done'>): SetEntry => ({ reps: from.reps, weight: from.weight, done: !live })
@@ -117,6 +149,7 @@ export function WorkoutEditor({ data, update, workout, edit, live, showDetails, 
               onClick={() => {
                 unlockAudio()
                 update((d) => setDone(d, i, j, !set.done, Date.now()))
+                if (!set.done) justTicked.current = i
                 setOpened(null)
               }}
             >
@@ -160,7 +193,7 @@ export function WorkoutEditor({ data, update, workout, edit, live, showDetails, 
           return (
             <Fragment key={i}>
               {heading}
-              <div className="card entry-row">
+              <div className="card entry-row" data-set={`${i}-0`}>
                 <button className="entry-row-name" onClick={() => setOpened(i)}>
                   <strong>{name}</strong>
                   <small>{formatSet(entry.sets[0], exercise, data.unit)}</small>
@@ -253,7 +286,7 @@ export function WorkoutEditor({ data, update, workout, edit, live, showDetails, 
                 </thead>
                 <tbody>
                   {entry.sets.map((set, j) => (
-                    <tr key={j} className={live && set.done ? 'done' : undefined}>
+                    <tr key={j} className={live && set.done ? 'done' : undefined} data-set={`${i}-${j}`}>
                       <td>
                         {j + 1}
                         {pb && set.done && beats(set, pb) && (

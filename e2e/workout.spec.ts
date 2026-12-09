@@ -485,6 +485,57 @@ test.describe('a shorter live workout screen', () => {
   })
 })
 
+test.describe('jumping to the next set', () => {
+  const sets = (n: number, reps: number) => Array.from({ length: n }, () => ({ reps }))
+
+  test('ticking a set in a superset brings the next exercise’s set into view, and back for the next round', async ({ page }) => {
+    const plan = planOf('p1', 'Pulls', [
+      entry('lib-pull-up', sets(6, 8)),
+      entry('lib-parallel-bar-dip', sets(4, 10), { supersetWithPrevious: true }),
+    ])
+    await openApp(page, appData({ plans: [plan] }))
+    await page.locator('.plan').getByRole('button', { name: 'Start' }).click()
+    const [pulls, dips] = [page.locator('.entry').nth(0), page.locator('.entry').nth(1)]
+    await expect(dips.getByLabel('Set 1 done')).not.toBeInViewport()
+
+    await pulls.getByLabel('Set 1 done').click()
+    await expect(dips.getByLabel('Set 1 done')).toBeInViewport({ ratio: 1 })
+    await dips.getByLabel('Set 1 done').click()
+    await expect(pulls.getByLabel('Set 2 done')).toBeInViewport({ ratio: 1 })
+  })
+
+  test('a hold that ends by itself brings the next set into view too', async ({ page }) => {
+    const plan = planOf('p1', 'Core', [
+      entry('lib-plank', sets(6, 20)),
+      entry('lib-push-up', sets(4, 10), { supersetWithPrevious: true }),
+    ])
+    await openApp(page, appData({ plans: [plan] }))
+    await page.locator('.plan').getByRole('button', { name: 'Start' }).click()
+    const pushUps = page.locator('.entry').nth(1)
+    await expect(pushUps.getByLabel('Set 1 done')).not.toBeInViewport()
+
+    await page.getByRole('button', { name: 'Start set 1 hold' }).first().click()
+    await page.clock.runFor(24_000) // get ready (5 s) and most of the 20 s hold; the end comes in real time
+    await expect(pushUps.getByLabel('Set 1 done')).toBeInViewport({ ratio: 1 })
+  })
+
+  test('unticking a set doesn’t move the page', async ({ page }) => {
+    const plan = planOf('p1', 'Pulls', [
+      entry('lib-pull-up', sets(6, 8)),
+      entry('lib-parallel-bar-dip', sets(4, 10), { supersetWithPrevious: true }),
+    ])
+    await openApp(page, appData({ plans: [plan] }))
+    await page.locator('.plan').getByRole('button', { name: 'Start' }).click()
+    const pulls = page.locator('.entry').nth(0)
+    await pulls.getByLabel('Set 1 done').click()
+    await pulls.getByLabel('Set 1 done').scrollIntoViewIfNeeded()
+    const before = await page.evaluate(() => window.scrollY)
+    await pulls.getByLabel('Set 1 done').click()
+    await page.waitForTimeout(500) // a smooth scroll would have started by now
+    expect(await page.evaluate(() => window.scrollY)).toBe(before)
+  })
+})
+
 test.describe('sections of a programme', () => {
   const sectioned = planOf('p1', 'Full Body', [
     entry('lib-band-pull-apart', [{ reps: 12 }], { section: 'warmup' }),

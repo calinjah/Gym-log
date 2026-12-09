@@ -1,5 +1,5 @@
-import { endsGroup } from './superset'
-import type { Data } from './types'
+import { endsGroup, linkedToPrevious } from './superset'
+import type { Data, ExerciseEntry } from './types'
 
 /** Seconds to get into position (e.g. onto the dip bars) before a hold starts counting. */
 export const GET_READY_MS = 5000
@@ -17,6 +17,24 @@ export function setDone(d: Data, i: number, j: number, done: boolean, now: numbe
   set.done = done
   const entries = d.active!.entries
   if (endsGroup(entries, i)) d.restUntil = done ? now + entries[i].rest * 1000 : null
+}
+
+/**
+ * The set to do after one of exercise i's: the rest of its superset or circuit in order, round again to the
+ * group's first exercise, then the exercises below the group. Null when nothing below is left to do.
+ */
+export function nextSet(entries: ExerciseEntry[], i: number): { entry: number; set: number } | null {
+  let start = i
+  while (linkedToPrevious(entries, start)) start--
+  let end = i
+  while (linkedToPrevious(entries, end + 1)) end++
+  const group = Array.from({ length: end - start + 1 }, (_, k) => start + ((i + 1 - start + k) % (end - start + 1)))
+  const below = Array.from({ length: entries.length - end - 1 }, (_, k) => end + 1 + k)
+  for (const e of [...group, ...below]) {
+    const set = entries[e].sets.findIndex((s) => !s.done)
+    if (set !== -1) return { entry: e, set }
+  }
+  return null
 }
 
 /** Start holding set j of exercise i: a get-ready countdown, then its target seconds. Stops any rest. */

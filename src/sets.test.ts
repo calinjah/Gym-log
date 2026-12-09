@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { endHold, GET_READY_MS, setDone, startHold } from './sets'
+import { endHold, GET_READY_MS, nextSet, setDone, startHold } from './sets'
 import { data, entry, session, set } from './test/fixtures'
 
 const T = 1_000_000
@@ -21,6 +21,39 @@ describe('ticking sets', () => {
     expect(d.restUntil).toBe(T + 90_000)
     setDone(d, 1, 0, false, T)
     expect(d.restUntil).toBeNull()
+  })
+})
+
+describe('the next set to do', () => {
+  const open = set(10, 0, false)
+  const ticked = set(10, 0, true)
+  const linked = { supersetWithPrevious: true }
+
+  it('in a superset, the next exercise in the group comes next, then back to the first for the next round', () => {
+    const entries = [entry('lib-pull-up', [ticked, open]), entry('lib-dip', [open, open], linked)]
+    expect(nextSet(entries, 0)).toEqual({ entry: 1, set: 0 })
+    const round = [entry('lib-pull-up', [ticked, open]), entry('lib-dip', [ticked, open], linked)]
+    expect(nextSet(round, 1)).toEqual({ entry: 0, set: 1 })
+  })
+
+  it('skips an exercise of the group that is already finished', () => {
+    const entries = [entry('lib-pull-up', [ticked, open]), entry('lib-dip', [ticked], linked), entry('lib-plank', [open, open], linked)]
+    expect(nextSet(entries, 2)).toEqual({ entry: 0, set: 1 })
+  })
+
+  it('once the group is finished, the first open set of a later exercise comes next', () => {
+    const entries = [entry('lib-pull-up', [ticked]), entry('lib-dip', [ticked], linked), entry('lib-plank', [ticked]), entry('lib-push-up', [ticked, open])]
+    expect(nextSet(entries, 1)).toEqual({ entry: 3, set: 1 })
+  })
+
+  it('an exercise on its own continues with its own next set', () => {
+    const entries = [entry('lib-pull-up', [ticked, open]), entry('lib-dip', [open])]
+    expect(nextSet(entries, 0)).toEqual({ entry: 0, set: 1 })
+  })
+
+  it('is null when nothing is left below, even if a set further up was skipped', () => {
+    const entries = [entry('lib-pull-up', [open]), entry('lib-dip', [ticked])]
+    expect(nextSet(entries, 1)).toBeNull()
   })
 })
 
