@@ -496,6 +496,16 @@ describe('gym and mixed training', () => {
     expect(calisthenics.calves).toBeGreaterThanOrEqual(6) // single-leg calf raises take twice as long: dropped first if time is short
   })
 
+  it('3 full-body days: the strength day trains the chest, and the chest gets 10+ hard sets a week', () => {
+    for (const type of ['calisthenics', 'gym', 'mixed'] as TrainingType[]) for (const minutes of [45, 60]) for (const seed of [17, 104_746, 209_475]) {
+      const week = generateProgramme(settings(ALL, 'intermediate', minutes, type), [0, 2, 4], seeded(seed))
+      const chest = (p: Plan) => p.entries.filter((e) => !e.section && byId.get(e.exerciseId)!.pattern === 'hpush')
+      const at = JSON.stringify({ type, minutes, seed })
+      expect(chest(week[0].plan).length, at).toBeGreaterThan(0)
+      expect(week.reduce((sum, d) => sum + chest(d.plan).reduce((n, e) => n + e.sets.length, 0), 0), at).toBeGreaterThanOrEqual(10)
+    }
+  })
+
   it('swaps stay within the training type', () => {
     const gym = settings(ALL, 'intermediate', 60, 'gym')
     const seen = new Set<string>()
