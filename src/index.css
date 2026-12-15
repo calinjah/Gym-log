@@ -729,6 +729,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 .gen-item.warm-up,
 .gen-item.ramp-up,
+.gen-item.accessories,
 .gen-item.core,
 .gen-item.stretch {
   opacity: 0.75;

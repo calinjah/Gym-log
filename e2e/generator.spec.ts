@@ -25,6 +25,9 @@ test.describe('weekly programme generator', () => {
     await expect(page.locator('.gen-day').nth(1).locator('.gen-item.ramp-up')).toHaveCount(0)
     await expect(page.getByText('Every 5th week is a lighter deload week: same exercises, about half the sets.')).toBeVisible()
     await expect(page.locator('.gen-day').nth(1).locator('.gen-item.skill')).toHaveCount(0)
+    // 60-minute sessions end with direct work for side shoulders and calves before core.
+    await expect(strength.locator('.gen-item.accessories')).not.toHaveCount(0)
+    await expect(strength.locator('.gen-item.accessories').first()).toContainText(/Lateral Raise|Calf Raise/)
   })
 
   test('swapping, regenerating a day, and only allowing 2–4 days', async ({ page }) => {

@@ -40,7 +40,7 @@ describe('parseData migrations', () => {
 
   it('upgrades v1 data all the way to the current version without losing anything', () => {
     const d = parseData(JSON.stringify(v1))
-    expect(d.version).toBe(23)
+    expect(d.version).toBe(24)
     expect(d.beepVolume).toBe(0.7)
     expect(d.sessions[0].entries[0]).toEqual({
       exerciseId: 'lib-push-up',
@@ -415,6 +415,14 @@ describe('v16 → v17', () => {
   })
 })
 
+describe('v23 → v24', () => {
+  it('keeps everything as it was: accessories are new', () => {
+    const v23 = { ...data(), version: 23, sessions: [session()], plans: [plan()] }
+    const d = parseData(JSON.stringify(v23))
+    expect(d).toEqual({ ...v23, version: 24 })
+  })
+})
+
 describe('v22 → v23', () => {
   it('splits "Weights / kettlebell" into the gym equipment, for you and your own exercises', () => {
     const custom = (equipment: string[]) => ({ ...blankExercise(), id: `c-${equipment.join()}`, name: 'Mine', equipment })
@@ -426,7 +434,7 @@ describe('v22 → v23', () => {
     }
     const d = parseData(JSON.stringify(v22))
     const gym = ['barbell', 'dumbbells', 'bench', 'cable', 'machines', 'kettlebell']
-    expect(d.version).toBe(23)
+    expect(d.version).toBe(24)
     expect(d.equipment).toEqual(['bar', ...gym])
     expect(d.customExercises.map((e) => e.equipment)).toEqual([gym, ['rings', ...gym], ['bar'], []])
   })
@@ -451,7 +459,7 @@ describe('v21 → v22', () => {
       active: { ...session({ finishedAt: null }), entries },
     }
     const d = parseData(JSON.stringify(v21))
-    expect(d.version).toBe(23)
+    expect(d.version).toBe(24)
     for (const workout of [d.plans[0], d.sessions[0], d.active!]) {
       expect(workout.entries.map((e) => [e.section, e.notes])).toEqual([
         ['warmup', ''],
@@ -506,7 +514,7 @@ describe('v13 → v14', () => {
   it('adds the programme start date, unset until the programme is next saved', () => {
     const { programmeStart: _, fitnessTest: _t, ...v13 } = { ...data(), version: 13 }
     const d = parseData(JSON.stringify(v13))
-    expect(d.version).toBe(23)
+    expect(d.version).toBe(24)
     expect(d.programmeStart).toBeNull()
   })
 })
@@ -515,7 +523,7 @@ describe('v12 → v13', () => {
   it('drops the removed bodyweight log and keeps everything else', () => {
     const v12 = { ...data(), version: 12, bodyweight: [{ date: '2026-10-08', weight: 70 }], sessions: [session()] }
     const d = parseData(JSON.stringify(v12))
-    expect(d.version).toBe(23)
+    expect(d.version).toBe(24)
     expect('bodyweight' in d).toBe(false)
     expect(d.sessions).toHaveLength(1)
   })

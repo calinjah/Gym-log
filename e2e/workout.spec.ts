@@ -608,6 +608,6 @@ test.describe('sections of a programme', () => {
     await expect(page.locator('.section-heading')).toHaveText(['Warm-up', 'Main'])
     await expect(page.getByLabel('Band Pull-apart notes')).toHaveValue('')
     await expect(page.getByLabel('Pull-up notes')).toHaveValue('felt strong')
-    await expect.poll(async () => (await saved(page)).version).toBe(23)
+    await expect.poll(async () => (await saved(page)).version).toBe(24)
   })
 })

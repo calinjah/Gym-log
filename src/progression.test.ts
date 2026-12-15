@@ -203,3 +203,12 @@ describe('gym lifts', () => {
     expect(e.exerciseId).toBe('lib-barbell-back-squat')
   })
 })
+
+describe('accessories', () => {
+  it('add a rep up to 20, then weight for gym lifts or a harder variation for bodyweight ones', () => {
+    expect(progress(entry('lib-calf-raise', sets(3, 19)), 'strength')).toBe('Calf Raise: 3×19 → 3×20')
+    const calf = entry('lib-calf-raise', sets(3, 20))
+    expect(progress(calf, 'strength')).toBe('Calf Raise → Single-leg Calf Raise (3×12)')
+    expect(progress(entry('lib-lateral-raise', sets(3, 20, 6)), 'endurance')).toBe('Lateral Raise: 3×12 at 8.5 kg')
+  })
+})

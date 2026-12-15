@@ -90,6 +90,16 @@ describe('programme generator rules', () => {
         expect(firstStretch, at).toBeGreaterThan(0)
         expect(patterns.slice(firstStretch).every((p) => p === 'stretch'), at).toBe(true)
         expect(patterns[firstStretch - 1], at).toBe('core')
+        // Accessories (60 minutes only): side shoulders and calves for the session's focus, 3×12, right before core.
+        const accessories = plan.entries.flatMap((e, i) => (e.section === 'accessory' ? [i] : []))
+        if (c.minutes < 60) expect(accessories, at).toEqual([])
+        for (const i of accessories) {
+          expect({ upper: ['sideDelt'], lower: ['calves'], full: ['sideDelt', 'calves'] }[spec.focus], at).toContain(ex(plan, i).pattern)
+          expect(plan.entries[i].sets.map((s) => s.reps), at).toEqual([12, 12, 12])
+          expect(plan.entries[accessories[accessories.length - 1] + 1].section, at).toBe('core')
+        }
+        // Core: one exercise on strength days and 45-minute sessions, otherwise a pair.
+        expect(patterns.filter((p) => p === 'core').length, at).toBe(spec.type === 'strength' || c.minutes < 60 ? 1 : 2)
         // Enough main work, balanced across push, pull and legs where the equipment allows.
         expect(main.length, at).toBeGreaterThanOrEqual(2)
         const has = (group: string[]) => main.some((e) => group.includes(e.pattern!))
@@ -138,11 +148,14 @@ describe('programme generator rules', () => {
       }
 
       // Weekly volume per muscle group never goes past 20 hard sets, and legs and hips always get work.
-      // One-leg exercises take twice as long, so 45-minute weeks can keep as few as 3 hip sets (user's choice).
+      // When time is short, cuts fall on the groups with most sets that week, so no group is left far behind.
       const weekly = weeklySets(week.map((d) => d.plan))
       expect(Math.max(...Object.values(weekly)), where).toBeLessThanOrEqual(20)
       expect(weekly.legs, where).toBeGreaterThanOrEqual(6)
-      expect(weekly.hips, where).toBeGreaterThanOrEqual(c.minutes >= 60 ? 6 : 3)
+      expect(weekly.hips, where).toBeGreaterThanOrEqual(6)
+      if (c.weekdays.length === 3 && c.equipment.some((e) => ['bar', 'rings'].includes(e))) {
+        expect(Math.min(...Object.values(weekly)), where).toBeGreaterThanOrEqual(9)
+      }
     }
   })
 
@@ -467,6 +480,20 @@ describe('gym and mixed training', () => {
       const avg = (list: Exercise[]) => list.reduce((s, e) => s + e.level, 0) / list.length
       expect(avg(main('strength')), level).toBeGreaterThan(avg(main('endurance')))
     }
+  })
+
+  it('60-minute weeks give side shoulders and calves direct work: 9 sets each with a full gym', () => {
+    const accessorySets = (type: TrainingType, equipment: Equipment[]) => {
+      const sets: Record<string, number> = { sideDelt: 0, calves: 0 }
+      for (const d of generateProgramme(settings(equipment, 'intermediate', 60, type), [0, 2, 4], seeded(17))) {
+        for (const e of d.plan.entries) if (e.section === 'accessory') sets[byId.get(e.exerciseId)!.pattern!] += e.sets.length
+      }
+      return sets
+    }
+    expect(accessorySets('gym', GYM_EQUIPMENT)).toEqual({ sideDelt: 9, calves: 9 })
+    const calisthenics = accessorySets('calisthenics', ['bar', 'rings', 'dip', 'band'])
+    expect(calisthenics.sideDelt).toBe(9)
+    expect(calisthenics.calves).toBeGreaterThanOrEqual(6) // single-leg calf raises take twice as long: dropped first if time is short
   })
 
   it('swaps stay within the training type', () => {

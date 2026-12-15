@@ -12,7 +12,7 @@ export const LB_PER_KG = 2.20462
 export const DEFAULT_BEEP_VOLUME = 0.7
 
 const EMPTY: Data = {
-  version: 23,
+  version: 24,
   unit: 'kg',
   customExercises: [],
   plans: [],
@@ -117,9 +117,10 @@ export function parseData(json: string): Data {
     // v23 splits "Weights / kettlebell" into the gym's equipment: whatever needed it can now use any of them.
     const split = (list: unknown) => (list as string[]).flatMap((e) => (e === 'weights' ? GYM_EQUIPMENT : [e]))
     const customExercises = (data.customExercises as Record<string, unknown>[]).map((e) => ({ ...e, equipment: split(e.equipment) }))
-    data = { ...data, version: 23, equipment: split(data.equipment), customExercises }
+    data = { ...data, version: 24, equipment: split(data.equipment), customExercises }
   }
-  if (data.version > 23) throw new Error('This file is from a newer version of the app: update the app first')
+  if (data.version === 23) data = { ...data, version: 24 } // v23 had no accessories: nothing to convert
+  if (data.version > 24) throw new Error('This file is from a newer version of the app: update the app first')
   validateData(data)
   return data
 }

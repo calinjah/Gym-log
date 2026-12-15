@@ -20,7 +20,7 @@ const ALL_EQUIPMENT = ['bar', 'rings', 'dip', 'band', 'barbell', 'dumbbells', 'b
 /** Current-version app data with overrides, in the shape the app stores. */
 export function appData(overrides: Record<string, unknown> = {}) {
   return {
-    version: 23,
+    version: 24,
     unit: 'kg',
     customExercises: [],
     plans: [],

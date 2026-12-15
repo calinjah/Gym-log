@@ -12,12 +12,15 @@ export const PATTERN_LABELS: Record<Pattern, string> = {
   vpull: 'Vertical pull',
   core: 'Core',
   stretch: 'Stretch',
+  sideDelt: 'Side shoulders',
+  calves: 'Calves',
 }
 
 export const SECTION_LABELS: Record<Section, string> = {
   warmup: 'Warm-up',
   skill: 'Skill',
   rampUp: 'Ramp-up',
+  accessory: 'Accessories',
   core: 'Core',
   stretch: 'Stretch',
 }

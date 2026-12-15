@@ -168,6 +168,7 @@ A personal calisthenics workout tracker for one person, used from the iPhone Hom
 **Edge cases**
 - An exercise used in a workout, plan or swap trail can't be deleted.
 - Long and emoji names fit on a 320 px screen.
+- v24 adds the movements *Side shoulders* and *Calves* (taggable on your own exercises) and the *Accessories* section; older data needs no conversion.
 - Data from before v23 had one "Weights / kettlebell" option: it becomes all six gym items, for your equipment and your own exercises.
 
 ## 13. Skill paths
@@ -186,10 +187,12 @@ A personal calisthenics workout tracker for one person, used from the iPhone Hom
 **Behaviour:** Pick 2–4 training days, the training type (Calisthenics, Gym or Mixed), 45 or 60 minutes, full or minimal style, your level and equipment; it builds a week of plans offline. Preview, swap exercises, regenerate a day, then save.
 
 **Acceptance criteria**
-- Each session runs warm-up → (strength days) skill → main work → core → stretches, with section headings.
+- Each session runs warm-up → (strength days) skill → main work → (60 minutes) accessories → core → stretches, with section headings.
 - Undulating week: Strength (4×5), Muscle (3×10 supersets), Endurance (circuits); 4 days = upper/lower.
 - About 14 hard sets per muscle group per week (10–20 allowed); rests 150 / 90 / 60 s; effort targets shown.
-- Sessions fit the time limit, counting both sides of one-side exercises; when trimming, sets go 4 → 3 before exercises are dropped.
+- Sessions fit the time limit, counting both sides of one-side exercises; when trimming, sets go 4 → 3 before exercises are dropped. An exercise is dropped from the muscle group with the most sets that week (the other days included; ties: the last in the session), so with 3 days × 45 minutes every group keeps about 9–13 sets (it was 6 for hips).
+- Core: one exercise on strength days and in 45-minute sessions (so 3 days × 45 minutes is 9 core sets a week instead of 15), otherwise a pair mixing reps and a hold.
+- Accessories (60-minute sessions only; user's choice): one side-shoulder and one calf exercise on full-body days (side shoulders on upper days, calves on lower days), 3×12 as a superset with 60 s rest, chosen for the training type like the main work. They are the first thing dropped when a session would run over (after stretches are cut to one), so 3 days × 60 minutes gives about 9 sets a week each (calisthenics calves 6–9, as single-leg calf raises take twice as long). Biceps, triceps and rear shoulders get no accessories: pulls and pushes train them (16 sets a week). Curls, triceps and face-pull exercises are in the library for your own plans.
 - Only the chosen equipment is used, with no duplicate exercises in a session. "Prefer rings" uses a ring version only when it is as close to your level as anything else.
 - Minimal style: A (vertical pull + push, squat/lunge) and B (horizontal pull + push, hinge), 3×10, about 25–35 minutes.
 - Saving replaces the previous generated plans only; your own plans stay.
@@ -199,6 +202,7 @@ A personal calisthenics workout tracker for one person, used from the iPhone Hom
 
 **Edge cases**
 - Every combination of days × length × level × equipment × style passes the rules above (unit-tested), and Gym weeks for several gym set-ups (full gym, dumbbells and bench, barbell with bench and cables, machines and cables, dumbbells and kettlebell).
+- No band (calisthenics) or no dumbbells/cable (gym): no side-shoulder accessory; no dumbbells or kettlebell (gym): no calf accessory.
 - Gym with too little equipment for a movement leaves that movement out (e.g. no bench: no bench presses); with nothing for the session it says no exercises match.
 - Equipment changed after plans exist doesn't break existing plans.
 
@@ -209,6 +213,7 @@ A personal calisthenics workout tracker for one person, used from the iPhone Hom
 **Acceptance criteria**
 - Starting test: 6–11 reps = the exercise's own difficulty, 12–19 one above, 20+ two above, 1–5 one below, 0 two below; skipped exercises fall back to the level.
 - Finishing a generated plan with every target hit adds +1 rep (+5 s, +2 s for skills) up to the day type's ceiling, then +2.5 kg if weighted, else the next harder variation; a "Next time" card lists the changes.
+- Accessories start at 12 reps on every day type and add a rep up to 20, then weight (gym) or the harder variation (Calf Raise → Single-leg Calf Raise).
 - Gym lifts: after every workout of a generated plan the plan keeps the heaviest weight you lifted (even if you missed reps: then no rep is added). They progress only by weight, never to another exercise; with no weight logged they stay as they are.
 - Bodyweight exercises and gym lifts never turn into each other (progression and Easier/Harder), and gym lifts don't set your bodyweight level from history.
 - Deload weeks start with about half the sets and an easier effort target, don't trigger progression, and are shaded on the calendar.

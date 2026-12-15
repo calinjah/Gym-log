@@ -36,7 +36,7 @@ export const plan = (overrides: Partial<Plan> = {}): Plan => ({
 })
 
 export const data = (overrides: Partial<Data> = {}): Data => ({
-  version: 23,
+  version: 24,
   unit: 'kg',
   customExercises: [],
   plans: [],

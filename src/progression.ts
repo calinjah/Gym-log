@@ -20,12 +20,16 @@ const CEILING: Record<DayType, { reps: number; hold: number }> = {
 const ENDURANCE_PULL_CEILING = 12
 const SKILL_CEILING = { reps: 5, hold: 20 }
 const CORE_CEILING = { reps: 20, hold: 60 }
+/** Accessories (side shoulders, calves) start at 12 reps on every day type. */
+const ACCESSORY_CEILING = 20
+const ACCESSORIES = new Set<Exercise['pattern']>(['sideDelt', 'calves'])
 const WEIGHT_STEP: Record<Unit, number> = { kg: 2.5, lb: 5 }
 
 function ceilingFor(exercise: Exercise, type: DayType): number {
   const seconds = exercise.measure === 'seconds'
   if (exercise.pattern === 'skill') return seconds ? SKILL_CEILING.hold : SKILL_CEILING.reps
   if (exercise.pattern === 'core') return seconds ? CORE_CEILING.hold : CORE_CEILING.reps
+  if (ACCESSORIES.has(exercise.pattern)) return ACCESSORY_CEILING
   if (!seconds && type === 'endurance' && exercise.pattern === 'vpull' && !isLoaded(exercise)) return ENDURANCE_PULL_CEILING
   return seconds ? CEILING[type].hold : CEILING[type].reps
 }

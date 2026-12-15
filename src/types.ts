@@ -1,7 +1,10 @@
 export type Measure = 'reps' | 'seconds'
 
+/** Small muscles the main lifts barely train, which the generator gives direct (accessory) work. */
+export type Accessory = 'sideDelt' | 'calves'
+
 /** Movement patterns the workout generator balances. */
-export type Pattern = 'warmup' | 'skill' | 'squat' | 'lunge' | 'hinge' | 'hpush' | 'vpush' | 'hpull' | 'vpull' | 'core' | 'stretch'
+export type Pattern = 'warmup' | 'skill' | 'squat' | 'lunge' | 'hinge' | 'hpush' | 'vpush' | 'hpull' | 'vpull' | 'core' | 'stretch' | Accessory
 
 export type Equipment = 'bar' | 'rings' | 'dip' | 'band' | 'barbell' | 'dumbbells' | 'bench' | 'cable' | 'machines' | 'kettlebell'
 
@@ -32,7 +35,7 @@ export type SetEntry = {
 }
 
 /** The part of a generated session an exercise belongs to; the main work has none. */
-export type Section = 'warmup' | 'skill' | 'rampUp' | 'core' | 'stretch'
+export type Section = 'warmup' | 'skill' | 'rampUp' | 'accessory' | 'core' | 'stretch'
 
 export type ExerciseEntry = {
   exerciseId: string
@@ -75,7 +78,7 @@ export type Hold = {
 }
 
 export type Data = {
-  version: 23
+  version: 24
   unit: Unit
   customExercises: Exercise[]
   plans: Plan[]

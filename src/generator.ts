@@ -1,7 +1,7 @@
 import { DEFAULT_REST, newId } from './store'
 import { testLevels } from './fitnessTest'
 import { countsEachSide, HEAVIEST_LIFT, isLoaded, MAX_LEVEL, needsBench } from './library'
-import type { DayType, Equipment, Exercise, ExerciseEntry, FitnessTest, Level, Pattern, Plan, Section, Session } from './types'
+import type { Accessory, DayType, Equipment, Exercise, ExerciseEntry, FitnessTest, Level, Pattern, Plan, Section, Session } from './types'
 
 export type { DayType }
 
@@ -83,6 +83,8 @@ const GROUP: Record<MainPattern, Group> = {
 const WEEKLY_SETS = 14
 /** Fewest sets per exercise when a session is short of time; below this, exercises are dropped instead. */
 const MIN_SETS = 3
+/** Shorter sessions get one core exercise, leaving time for the main work. */
+const FULL_CORE_MINUTES = 60
 
 /** Main-work patterns in priority order; pairs read push+pull (or quads+hips) so they superset well. */
 const MAIN: Record<DayType, Record<Focus, MainPattern[]>> = {
@@ -161,8 +163,11 @@ const LEVEL_OFFSET: Record<DayType, number> = { strength: 1, muscle: 0, enduranc
 /** Movements a session trains; warm-ups and stretches are chosen to match them. */
 type Trained = Exclude<Pattern, 'warmup' | 'stretch'>
 
-/** Warm-ups that prepare each working movement, most useful first. Core needs none of its own. */
-export const WARMUP_FOR: Record<Exclude<Trained, 'core'>, string[]> = {
+/** Movements with warm-ups of their own: core and accessories need none. */
+type Warmed = Exclude<Trained, 'core' | Accessory>
+
+/** Warm-ups that prepare each working movement, most useful first. */
+export const WARMUP_FOR: Record<Warmed, string[]> = {
   skill: ['lib-wrist-circles', 'lib-band-dislocate', 'lib-scapular-push-up', 'lib-arm-circles'],
   vpull: ['lib-scapular-pull-up', 'lib-active-hang', 'lib-band-face-pull', 'lib-band-pull-apart'],
   hpull: ['lib-band-pull-apart', 'lib-band-face-pull', 'lib-scapular-pull-up'],
@@ -186,8 +191,21 @@ export const STRETCH_FOR: Record<Trained, string[]> = {
   lunge: ['lib-kneeling-hip-flexor-stretch', 'lib-standing-quad-stretch', 'lib-pigeon-stretch'],
   hinge: ['lib-seated-hamstring-stretch', 'lib-pigeon-stretch', 'lib-child-s-pose'],
   core: ['lib-cobra-stretch'],
+  sideDelt: ['lib-cross-body-shoulder-stretch'],
+  calves: ['lib-calf-stretch'],
 }
 const STRETCH_SIZE = 4
+
+/**
+ * Accessories, in 60-minute sessions only: direct work for the small muscles the main lifts barely train
+ * (side shoulders, calves; user's choice). Arms and rear shoulders get plenty from pulls and pushes.
+ */
+const ACCESSORY_FOR: Record<Focus, Accessory[]> = { full: ['sideDelt', 'calves'], upper: ['sideDelt'], lower: ['calves'] }
+const ACCESSORY_PATTERNS = new Set<Pattern>(ACCESSORY_FOR.full)
+const ACCESSORY_SETS = 3
+const ACCESSORY_REPS = 12
+const ACCESSORY_REST = 60
+const ACCESSORY_MINUTES = 60
 const STRETCH_HOLD = 30
 const STRETCH_REST = 30
 
@@ -231,6 +249,7 @@ export function amountFor(exercise: Exercise, type: DayType): number {
   if (pattern === 'stretch') return STRETCH_HOLD
   if (pattern === 'skill') return exercise.measure === 'seconds' ? 10 : 3
   if (pattern === 'core') return exercise.measure === 'seconds' ? (type === 'endurance' ? 40 : 30) : type === 'endurance' ? 15 : 12
+  if (pattern !== null && ACCESSORY_PATTERNS.has(pattern)) return ACCESSORY_REPS
   const scheme = SCHEME[type]
   if (exercise.measure === 'seconds') return scheme.hold
   return type === 'endurance' && pattern === 'vpull' && !isLoaded(exercise) ? ENDURANCE_PULL_REPS : scheme.reps
@@ -243,11 +262,11 @@ export function isAvailable(exercise: Exercise, equipment: Equipment[]): boolean
 
 const MAIN_PATTERNS = new Set<Pattern>(['squat', 'lunge', 'hinge', 'hpush', 'vpush', 'hpull', 'vpull'])
 
-/** Whether the training type allows an exercise: it decides the main work and skills, not warm-ups, core or stretches. */
+/** Whether the training type allows an exercise: it decides the main work, accessories and skills, not warm-ups, core or stretches. */
 function fitsType(exercise: Exercise, type: TrainingType): boolean {
   if (type === 'mixed' || exercise.pattern === null) return true
   if (exercise.pattern === 'skill') return type === 'calisthenics'
-  if (!MAIN_PATTERNS.has(exercise.pattern)) return true
+  if (!MAIN_PATTERNS.has(exercise.pattern) && !ACCESSORY_PATTERNS.has(exercise.pattern)) return true
   return isLoaded(exercise) === (type === 'gym')
 }
 
@@ -316,7 +335,6 @@ function toEntries(blocks: Block[], sessions: Session[]): ExerciseEntry[] {
 const DAY_NAMES: Record<DayType, string> = { strength: 'Strength', muscle: 'Muscle', endurance: 'Endurance' }
 const FOCUS_NAMES: Record<Focus, string> = { full: 'Full Body', upper: 'Upper Body', lower: 'Lower Body' }
 
-/** One session for a day spec. `weekIds` are exercises already used on other days (avoided where possible). */
 /** Your level for a movement: from recent history, else the starting test, else the level setting (skills a step lower). */
 function levelsFor(settings: GeneratorSettings, byId: Map<string, Exercise>): (pattern: Pattern) => number {
   const fromHistory = historyLevels(settings)
@@ -325,7 +343,23 @@ function levelsFor(settings: GeneratorSettings, byId: Map<string, Exercise>): (p
   return (pattern) => fromHistory[pattern] ?? fromTest[pattern] ?? (pattern === 'skill' ? base - 1 : base)
 }
 
-export function generateDay(settings: GeneratorSettings, spec: DaySpec, weekIds: Set<string>, random: () => number): Plan {
+/** Hard sets per muscle group in the main work of the given plans. */
+function groupSets(plans: Plan[], byId: Map<string, Exercise>): Partial<Record<Group, number>> {
+  const sets: Partial<Record<Group, number>> = {}
+  for (const plan of plans) for (const entry of plan.entries) {
+    const pattern = byId.get(entry.exerciseId)?.pattern
+    if (entry.section !== null || !pattern || !(pattern in GROUP)) continue
+    const group = GROUP[pattern as MainPattern]
+    sets[group] = (sets[group] ?? 0) + entry.sets.length
+  }
+  return sets
+}
+
+/**
+ * One session for a day spec. `weekIds` are exercises already used on other days (avoided where
+ * possible); `otherDays` are the week's other sessions, so time cuts fall on the groups with most sets.
+ */
+export function generateDay(settings: GeneratorSettings, spec: DaySpec, weekIds: Set<string>, otherDays: Plan[], random: () => number): Plan {
   if (spec.minimal) return generateMinimalDay(settings, spec.minimal, weekIds, random)
   const byId = new Map(settings.exercises.map((e) => [e.id, e]))
   const dayIds = new Set<string>()
@@ -339,9 +373,9 @@ export function generateDay(settings: GeneratorSettings, spec: DaySpec, weekIds:
   const skill = spec.type === 'strength' ? pick(settings, 'skill', clampLevel(levelFor('skill')), dayIds, weekIds, random) : null
   const skillBlock: Block | null = skill && { items: [take(skill)], sets: 3, rest: 120, section: 'skill' }
 
-  // Core finisher: one exercise on strength days, otherwise a pair mixing reps and a hold.
+  // Core finisher: one exercise on strength days and short sessions, otherwise a pair mixing reps and a hold.
   const coreItems: Block['items'] = []
-  for (let i = 0; i < (spec.type === 'strength' ? 1 : 2); i++) {
+  for (let i = 0; i < (spec.type === 'strength' || settings.minutes < FULL_CORE_MINUTES ? 1 : 2); i++) {
     const core = pick(settings, 'core', clampLevel(levelFor('core')), dayIds, weekIds, random, coreItems[0]?.exercise.measure)
     if (core) coreItems.push(take(core))
   }
@@ -374,24 +408,41 @@ export function generateDay(settings: GeneratorSettings, spec: DaySpec, weekIds:
   }
   if (mainItems.length === 0) throw new Error('No exercises match your equipment for this session')
   // Each group's first exercise, then each group's second…; if time is short, first do fewer sets of
-  // everything, then drop exercises from the end, so every group loses volume evenly.
+  // everything, then drop exercises, so every group loses volume evenly over the week.
   mainItems.sort((a, b) => a.rank - b.rank)
   while (sets > MIN_SETS && mainSeconds(mainItems) > budget) sets -= 1
-  while (mainItems.length > 2 && mainSeconds(mainItems) > budget) mainItems.pop()
+  // Exercises are dropped from the group with the most sets this week, counting the other days (ties: the last one).
+  const weekSets = groupSets(otherDays, byId)
+  const dropOne = () => {
+    const total = (i: (typeof mainItems)[number]) => {
+      const group = GROUP[i.exercise.pattern as MainPattern]
+      return (weekSets[group] ?? 0) + sets * mainItems.filter((m) => GROUP[m.exercise.pattern as MainPattern] === group).length
+    }
+    let drop = mainItems.length - 1
+    for (let k = mainItems.length - 2; k >= 0; k--) if (total(mainItems[k]) > total(mainItems[drop])) drop = k
+    mainItems.splice(drop, 1)
+  }
+  while (mainItems.length > 2 && mainSeconds(mainItems) > budget) dropOne()
+
+  // Accessories (60-minute sessions): one exercise for each small muscle this session's focus covers.
+  const accessoryItems: Block['items'] =
+    settings.minutes >= ACCESSORY_MINUTES
+      ? ACCESSORY_FOR[spec.focus].flatMap((muscle) => pick(settings, muscle, clampLevel(levelFor(muscle)), dayIds, weekIds, random) ?? []).map(take)
+      : []
 
   // Warm-up, ramp-up and stretches are chosen for the main work, then the whole session is checked against
   // the time limit: one-side-at-a-time picks can make them longer than the time set aside for them. Over
-  // the limit, it does fewer stretches (down to one), then drops main exercises from the end.
+  // the limit, it does fewer stretches (down to one), then drops accessories, then main exercises.
   const mainIds = new Set(dayIds)
   let stretchCount = STRETCH_SIZE
   const sessionBlocks = (): Block[] => {
     dayIds.clear()
     for (const id of mainIds) dayIds.add(id)
     // Warm-up and stretches: one short circuit each for what this session actually trains, in training order.
-    const worked = [...(skill ? [skill] : []), ...mainItems.map((i) => i.exercise), ...coreItems.map((i) => i.exercise)]
+    const worked = [...(skill ? [skill] : []), ...[...mainItems, ...accessoryItems, ...coreItems].map((i) => i.exercise)]
       .map((e) => e.pattern)
       .filter((p): p is Trained => p !== null && p in STRETCH_FOR)
-    const warmupPatterns = worked.filter((p): p is Exclude<Trained, 'core'> => p in WARMUP_FOR)
+    const warmupPatterns = worked.filter((p): p is Warmed => p in WARMUP_FOR)
     const warmupItems = routineFor(WARMUP_FOR, warmupPatterns, WARMUP_SIZE, byId, settings.equipment).map(take)
     const warmup: Block = { items: warmupItems, sets: 1, rest: WARMUP_REST, section: 'warmup' }
     const stretchItems = routineFor(STRETCH_FOR, worked, stretchCount, byId, settings.equipment).map(take)
@@ -404,13 +455,15 @@ export function generateDay(settings: GeneratorSettings, spec: DaySpec, weekIds:
         ? main[0].items.flatMap((i) => easierThan(settings, i.exercise, dayIds, random) ?? []).map(take)
         : []
     const rampUp: Block = { items: rampUpItems, sets: 1, rest: RAMP_UP_REST, section: 'rampUp' }
-    return [warmup, ...(skillBlock ? [skillBlock] : []), rampUp, ...main, core, stretches].filter((b) => b.items.length > 0)
+    const accessories: Block = { items: accessoryItems, sets: ACCESSORY_SETS, rest: ACCESSORY_REST, section: 'accessory' }
+    return [warmup, ...(skillBlock ? [skillBlock] : []), rampUp, ...main, accessories, core, stretches].filter((b) => b.items.length > 0)
   }
   const overLimit = (blocks: Block[]) => blocks.reduce((s, b) => s + blockSeconds(b), 0) > settings.minutes * 60
   let blocks = sessionBlocks()
-  while (overLimit(blocks) && (stretchCount > 1 || mainItems.length > 2)) {
+  while (overLimit(blocks) && (stretchCount > 1 || accessoryItems.length > 0 || mainItems.length > 2)) {
     if (stretchCount > 1) stretchCount -= 1
-    else mainItems.pop()
+    else if (accessoryItems.length > 0) accessoryItems.pop()
+    else dropOne()
     blocks = sessionBlocks()
   }
 
@@ -481,7 +534,7 @@ function generateMinimalDay(settings: GeneratorSettings, workout: 'A' | 'B', wee
   const legItems = leg ? [take(leg)] : []
   if (pairItems.length + legItems.length === 0) throw new Error('No exercises match your equipment for this session')
 
-  const worked = [...pairItems, ...legItems].map((i) => i.exercise.pattern).filter((p): p is Exclude<Trained, 'core' | 'skill'> => p !== null && p in WARMUP_FOR)
+  const worked = [...pairItems, ...legItems].map((i) => i.exercise.pattern).filter((p): p is Warmed => p !== null && p in WARMUP_FOR)
   const scheme = SCHEME[type]
   const all: Block[] = [
     { items: routineFor(WARMUP_FOR, worked, MINIMAL_ROUTINE_SIZE, byId, settings.equipment).map(take), sets: 1, rest: WARMUP_REST, section: 'warmup' },
@@ -512,8 +565,10 @@ export function generateProgramme(settings: GeneratorSettings, weekdays: number[
   if (style === 'minimal') return minimalProgramme(settings, weekdays, random)
   const specs = splitFor(weekdays.length)
   const weekIds = new Set<string>()
+  const done: Plan[] = []
   return specs.map((spec, i) => {
-    const plan = generateDay(settings, spec, weekIds, random)
+    const plan = generateDay(settings, spec, weekIds, done, random)
+    done.push(plan)
     plan.entries.forEach((e) => weekIds.add(e.exerciseId))
     plan.weekdays = [weekdays[i]]
     return { spec, plan }
@@ -530,7 +585,7 @@ function minimalProgramme(settings: GeneratorSettings, weekdays: number[], rando
   return (['A', 'B'] as const).map((workout, k) => {
     const days = weekdays.filter((_, i) => i % 2 === k)
     const spec: DaySpec = { type: 'muscle', focus: 'full', frequency: days.length, minimal: workout }
-    const plan = generateDay(settings, spec, weekIds, random)
+    const plan = generateDay(settings, spec, weekIds, [], random)
     plan.entries.forEach((e) => weekIds.add(e.exerciseId))
     plan.weekdays = days
     return { spec, plan }
@@ -543,7 +598,8 @@ function minimalProgramme(settings: GeneratorSettings, weekdays: number[], rando
  */
 export function regenerateDay(settings: GeneratorSettings, week: GeneratedDay[], i: number, random: () => number): GeneratedDay {
   const used = new Set(week.flatMap((d) => d.plan.entries.map((e) => e.exerciseId)))
-  const plan = generateDay(settings, week[i].spec, used, random)
+  const others = week.filter((_, j) => j !== i).map((d) => d.plan)
+  const plan = generateDay(settings, week[i].spec, used, others, random)
   plan.weekdays = week[i].plan.weekdays
   return { spec: week[i].spec, plan }
 }
