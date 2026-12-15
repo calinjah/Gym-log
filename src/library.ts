@@ -32,6 +32,15 @@ const groups: Record<string, Row[]> = {
     ['Ring Dip', 'Chest, triceps, shoulders', 'vpush', 4, ['rings']],
     ['Straight Bar Dip', 'Chest, triceps, shoulders', 'vpush', 4, ['bar']],
     ['Ring Push-up', 'Chest, triceps, core', 'hpush', 3, ['rings']],
+    ['Barbell Bench Press', 'Chest, triceps, shoulders', 'hpush', 4, ['barbell']],
+    ['Dumbbell Bench Press', 'Chest, triceps, shoulders', 'hpush', 2, ['dumbbells']],
+    ['Incline Dumbbell Press', 'Upper chest, shoulders, triceps', 'hpush', 3, ['dumbbells']],
+    ['Chest Press Machine', 'Chest, triceps, shoulders', 'hpush', 1, ['machines']],
+    ['Overhead Press', 'Shoulders, triceps, core', 'vpush', 4, ['barbell']],
+    ['Dumbbell Shoulder Press', 'Shoulders, triceps', 'vpush', 2, ['dumbbells', 'kettlebell']],
+    ['Shoulder Press Machine', 'Shoulders, triceps', 'vpush', 1, ['machines']],
+    ['Triceps Pushdown', 'Triceps', null, 1, ['cable']],
+    ['Lateral Raise', 'Side shoulders', null, 1, ['dumbbells', 'cable']],
   ],
   Pull: [
     ['Pull-up', 'Lats, biceps, upper back', 'vpull', 3, ['bar', 'rings']],
@@ -54,6 +63,12 @@ const groups: Record<string, Row[]> = {
     ['Scapular Pull-up', 'Lower traps, lats', 'warmup', 1, ['bar']],
     ['Dead Hang', 'Grip, shoulders', null, 1, ['bar'], 'seconds'],
     ['Active Hang', 'Grip, lats, scapulae', 'warmup', 1, ['bar'], 'seconds'],
+    ['Barbell Row', 'Upper back, lats, biceps', 'hpull', 4, ['barbell']],
+    ['Dumbbell Row', 'Lats, upper back, biceps', 'hpull', 2, ['dumbbells', 'kettlebell']],
+    ['Seated Cable Row', 'Upper back, biceps', 'hpull', 1, ['cable', 'machines']],
+    ['Lat Pulldown', 'Lats, biceps', 'vpull', 1, ['cable', 'machines']],
+    ['Close-grip Pulldown', 'Lats, biceps', 'vpull', 1, ['cable', 'machines']],
+    ['Biceps Curl', 'Biceps', null, 1, ['dumbbells', 'barbell', 'cable', 'kettlebell']],
   ],
   Legs: [
     ['Bodyweight Squat', 'Quads, glutes', 'squat', 1, []],
@@ -76,6 +91,19 @@ const groups: Record<string, Row[]> = {
     ['Calf Raise', 'Calves', null, 1, []],
     ['Single-leg Calf Raise', 'Calves', null, 2, []],
     ['Wall Sit', 'Quads', null, 1, [], 'seconds'],
+    ['Barbell Back Squat', 'Quads, glutes, core', 'squat', 4, ['barbell']],
+    ['Front Squat', 'Quads, core, upper back', 'squat', 3, ['barbell']],
+    ['Goblet Squat', 'Quads, glutes', 'squat', 2, ['dumbbells', 'kettlebell']],
+    ['Leg Press', 'Quads, glutes', 'squat', 1, ['machines']],
+    ['Dumbbell Lunge', 'Quads, glutes', 'lunge', 2, ['dumbbells', 'kettlebell']],
+    ['Dumbbell Bulgarian Split Squat', 'Quads, glutes', 'lunge', 3, ['dumbbells', 'kettlebell']],
+    ['Dumbbell Step-up', 'Quads, glutes', 'lunge', 2, ['dumbbells', 'kettlebell']],
+    ['Deadlift', 'Hamstrings, glutes, back', 'hinge', 4, ['barbell']],
+    ['Romanian Deadlift', 'Hamstrings, glutes', 'hinge', 3, ['barbell', 'dumbbells', 'kettlebell']],
+    ['Barbell Hip Thrust', 'Glutes, hamstrings', 'hinge', 3, ['barbell']],
+    ['Kettlebell Swing', 'Glutes, hamstrings, power', 'hinge', 2, ['kettlebell']],
+    ['Lying Leg Curl', 'Hamstrings', 'hinge', 1, ['machines']],
+    ['Leg Extension', 'Quads', null, 1, ['machines']],
   ],
   Core: [
     ['Plank', 'Core', 'core', 1, [], 'seconds'],
@@ -195,6 +223,10 @@ const EACH_SIDE = new Set(
     'Single-leg Glute Bridge',
     'Single-leg Romanian Deadlift',
     'Single-leg Calf Raise',
+    'Dumbbell Row',
+    'Dumbbell Lunge',
+    'Dumbbell Bulgarian Split Squat',
+    'Dumbbell Step-up',
     'Side Plank',
     'Leg Swing',
     'Overhead Triceps Stretch',
@@ -212,3 +244,26 @@ const EACH_SIDE = new Set(
 )
 
 export const countsEachSide = (exercise: Exercise) => EACH_SIDE.has(exercise.id)
+
+/**
+ * Gym equipment: an exercise that needs only these is a weighted (traditional) one. A gym lift's
+ * difficulty step says how demanding the lift is: 1 machines and cables, 2 dumbbells and kettlebells,
+ * 3 secondary free-weight lifts, 4 the main barbell lifts (HEAVIEST_LIFT). Past that, weight does the work.
+ */
+export const GYM_EQUIPMENT: Equipment[] = ['barbell', 'dumbbells', 'bench', 'cable', 'machines', 'kettlebell']
+
+/** Lifted with gym equipment, so the weight sets how hard it is (custom exercises too). */
+export const HEAVIEST_LIFT = 4
+
+export const isLoaded = (exercise: Exercise) => exercise.equipment.length > 0 && exercise.equipment.every((e) => GYM_EQUIPMENT.includes(e))
+
+/** Done lying or sitting on a bench, as well as needing their listed equipment. */
+const NEEDS_BENCH = new Set(
+  ['Barbell Bench Press', 'Dumbbell Bench Press', 'Incline Dumbbell Press', 'Barbell Hip Thrust'].map((name) => {
+    const exercise = LIBRARY.find((e) => e.name === name)
+    if (!exercise) throw new Error(`Unknown exercise ${name} needing a bench`)
+    return exercise.id
+  }),
+)
+
+export const needsBench = (exercise: Exercise) => NEEDS_BENCH.has(exercise.id)

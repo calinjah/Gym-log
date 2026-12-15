@@ -4,7 +4,7 @@ import { replaceExercise, swapExercise, swapTarget, type Direction } from './swa
 import { entry, session, set } from './test/fixtures'
 import type { Workout } from './types'
 
-const ALL = ['bar', 'rings', 'dip', 'band', 'weights'] as const
+const ALL = ['bar', 'rings', 'dip', 'band', 'barbell', 'dumbbells', 'bench', 'cable', 'machines', 'kettlebell'] as const
 const target = (w: Workout, i: number, direction: Direction) =>
   swapTarget(w.entries[i], LIBRARY, [...ALL], direction)?.id
 /** Press Easier or Harder on exercise `i`, as the workout screen does. */

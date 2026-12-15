@@ -36,7 +36,7 @@ export const plan = (overrides: Partial<Plan> = {}): Plan => ({
 })
 
 export const data = (overrides: Partial<Data> = {}): Data => ({
-  version: 22,
+  version: 23,
   unit: 'kg',
   customExercises: [],
   plans: [],
@@ -48,7 +48,7 @@ export const data = (overrides: Partial<Data> = {}): Data => ({
   schedule: {},
   pinnedThrough: null,
   pastPlanNames: {},
-  equipment: ['bar', 'rings', 'dip', 'band', 'weights'],
+  equipment: ['bar', 'rings', 'dip', 'band', 'barbell', 'dumbbells', 'bench', 'cable', 'machines', 'kettlebell'],
   preferRings: false,
   level: 'intermediate',
   beepVolume: 0.7,

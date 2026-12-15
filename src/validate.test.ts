@@ -46,6 +46,6 @@ describe('checking a data file', () => {
   })
 
   it('explains a backup from a newer version of the app', () => {
-    expect(() => parseData(json({ ...full(), version: 23 }))).toThrow('newer version of the app')
+    expect(() => parseData(json({ ...full(), version: 24 }))).toThrow('newer version of the app')
   })
 })

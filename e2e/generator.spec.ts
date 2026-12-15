@@ -104,6 +104,33 @@ test.describe('weekly programme generator', () => {
     await page.getByRole('button', { name: 'Yes, save them as done' }).click()
     await expect(page.locator('.today-plan')).toContainText('✓ Completed')
   })
+
+  test('a gym programme: gym lifts, a hint for the first weights, and the plan keeps the weight you lift', async ({ page }) => {
+    await openApp(page)
+    await page.getByRole('button', { name: /Generate a weekly programme/ }).click()
+    await page.getByLabel('Training type').selectOption('gym')
+    await expect(page.getByText('Barbell, dumbbell, cable and machine lifts for the main work')).toBeVisible()
+    await page.getByRole('button', { name: 'Generate', exact: true }).click()
+    await expect(page.locator('.gen-item.skill')).toHaveCount(0)
+    await expect(page.locator('.gen-name').filter({ hasText: /Barbell|Dumbbell|Machine|Pulldown|Leg Press|Cable|Deadlift/ })).not.toHaveCount(0)
+    await page.getByRole('button', { name: 'Save programme' }).click()
+    await page.locator('.today-plan').getByRole('button', { name: 'Start' }).click()
+
+    const lift = page.locator('.entry', { hasText: 'Pick a weight you could lift for these reps with about 2 to spare.' }).first()
+    const name = await lift.locator('h3').innerText()
+    const card = page.locator('.entry', { has: page.locator('h3', { hasText: name }) })
+    await expect(card.locator('th').nth(1)).toHaveText('kg') // the whole weight, not added weight
+    const weights = card.getByLabel(/^Set \d+ weight$/)
+    for (let i = 0; i < (await weights.count()); i++) await weights.nth(i).fill('20')
+    await expect(card).not.toContainText('Pick a weight')
+    await page.getByRole('button', { name: 'Finish & save' }).click()
+    await page.getByRole('button', { name: 'Yes, save them as done' }).click()
+    type Entry = { sets: { weight: number }[] }
+    const plans: { entries: Entry[] }[] = (await saved(page)).plans
+    const lifted = plans.flatMap((p) => p.entries).filter((e) => e.sets.some((s) => s.weight > 0))
+    expect(lifted).toHaveLength(1)
+    expect(lifted[0].sets.every((s) => s.weight === 20)).toBe(true)
+  })
 })
 
 test.describe('minimal style', () => {

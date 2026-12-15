@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { alternative, amountFor, EFFORT, estimateMinutes, generateProgramme, regenerateDay, type GeneratedDay, type GeneratorSettings, type Style } from '../generator'
+import { alternative, amountFor, EFFORT, estimateMinutes, generateProgramme, regenerateDay, type GeneratedDay, type GeneratorSettings, type Style, type TrainingType } from '../generator'
 import { StartingTest } from '../components/StartingTest'
 import { DELOAD_EVERY } from '../deload'
 import { dayKey } from '../format'
@@ -13,12 +13,19 @@ type Props = { data: Data; update: Update; onClose: () => void }
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 /** Two chosen weekdays next to each other (Sunday wraps to Monday). */
+const TRAINING_TYPE_NOTES: Record<TrainingType, string> = {
+  calisthenics: 'Bodyweight exercises with your bar, rings, dip bars and bands.',
+  gym: 'Barbell, dumbbell, cable and machine lifts for the main work; warm-ups, core and stretches stay bodyweight. Weights start from your first workout, then go up 2.5 kg (5 lb) once you hit all your reps at the top of the range.',
+  mixed: 'The best fit for each movement from both: bodyweight exercises and gym lifts.',
+}
+
 const hasBackToBack = (days: number[]) => days.some((d) => days.includes((d + 1) % 7))
 
 export function GeneratorView({ data, update, onClose }: Props) {
   const [weekdays, setWeekdays] = useState<number[]>([0, 2, 4])
   const [minutes, setMinutes] = useState(60)
   const [style, setStyle] = useState<Style>('full')
+  const [trainingType, setTrainingType] = useState<TrainingType>('calisthenics')
   const [week, setWeek] = useState<GeneratedDay[] | null>(null)
   const [onCalendar, setOnCalendar] = useState(true)
 
@@ -33,6 +40,7 @@ export function GeneratorView({ data, update, onClose }: Props) {
     now,
     test: data.fitnessTest,
     preferRings: data.preferRings,
+    trainingType,
   }
   const existingGenerated = data.plans.filter((p) => p.dayType !== null)
   // Your own plans that would move off a weekday the programme takes.
@@ -107,6 +115,15 @@ export function GeneratorView({ data, update, onClose }: Props) {
           {hasBackToBack(weekdays) && <small>Tip: a rest day between sessions helps recovery.</small>}
         </div>
         <label>
+          Training type
+          <select value={trainingType} onChange={(e) => setTrainingType(e.target.value as TrainingType)}>
+            <option value="calisthenics">Calisthenics</option>
+            <option value="gym">Gym: weights and machines</option>
+            <option value="mixed">Mixed</option>
+          </select>
+        </label>
+        <p className="muted small">{TRAINING_TYPE_NOTES[trainingType]}</p>
+        <label>
           Programme style
           <select value={style} onChange={(e) => setStyle(e.target.value as Style)}>
             <option value="full">Full sessions</option>
@@ -115,8 +132,9 @@ export function GeneratorView({ data, update, onClose }: Props) {
         </label>
         {style === 'minimal' ? (
           <p className="muted small">
-            Two workouts that alternate through your days (A, B, A…): a pull and a push as a superset, then legs. A is
-            pull-ups, dips or pike push-ups and a squat or lunge; B is rows, push-ups and a hip hinge. About 25–35 minutes.
+            Two workouts that alternate through your days (A, B, A…): a pull and a push as a superset, then legs. A is a
+            vertical pull and push (like pull-ups and dips) and a squat or lunge; B is a row, a horizontal push (like
+            push-ups) and a hip hinge. About 25–35 minutes.
           </p>
         ) : (
           <label>

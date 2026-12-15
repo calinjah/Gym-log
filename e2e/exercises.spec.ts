@@ -52,9 +52,9 @@ test.describe('exercise library', () => {
     await page.getByRole('button', { name: 'Edit' }).click()
     await page.getByLabel(/Movement pattern/).selectOption('squat')
     await page.getByLabel('Difficulty').selectOption('6 (hardest)')
-    await page.getByRole('button', { name: 'Weights / kettlebell' }).click()
+    await page.getByRole('button', { name: 'Kettlebell', exact: true }).click()
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    expect((await saved(page)).customExercises[0]).toMatchObject({ pattern: 'squat', level: 6, equipment: ['weights'] })
+    expect((await saved(page)).customExercises[0]).toMatchObject({ pattern: 'squat', level: 6, equipment: ['kettlebell'] })
 
     await page.getByRole('button', { name: 'Delete' }).click()
     expect(dialogs.at(-1)).toContain('used in your workouts or plans')

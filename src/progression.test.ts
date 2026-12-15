@@ -5,7 +5,7 @@ import { startPlan, startSession } from './store'
 import { data, entry, plan, set } from './test/fixtures'
 import type { DayType, Equipment, ExerciseEntry } from './types'
 
-const ALL: Equipment[] = ['bar', 'rings', 'dip', 'band', 'weights']
+const ALL: Equipment[] = ['bar', 'rings', 'dip', 'band', 'barbell', 'dumbbells', 'bench', 'cable', 'machines', 'kettlebell']
 const ex = (id: string) => {
   const e = LIBRARY.find((x) => x.id === id)
   if (!e) throw new Error(id)
@@ -74,6 +74,12 @@ describe('progressEntry', () => {
 })
 
 describe('nextVariation', () => {
+  it('keeps gym lifts and bodyweight exercises apart', () => {
+    expect(nextVariation(ex('lib-push-up'), LIBRARY, ALL, new Set(), 'harder')?.id).toBe('lib-decline-push-up')
+    expect(nextVariation(ex('lib-dumbbell-bench-press'), LIBRARY, ALL, new Set(), 'harder')?.id).toBe('lib-incline-dumbbell-press')
+    expect(nextVariation(ex('lib-dumbbell-bench-press'), LIBRARY, ALL, new Set(), 'easier')?.id).toBe('lib-chest-press-machine')
+  })
+
   it('respects your equipment', () => {
     expect(nextVariation(ex('lib-ring-row'), LIBRARY, ['rings'], new Set(), 'harder')?.id).toBe('lib-feet-elevated-ring-row')
     expect(nextVariation(ex('lib-australian-row'), LIBRARY, ['bar'], new Set(), 'harder')?.id).toBe('lib-front-lever-row')
@@ -161,5 +167,39 @@ describe('finishWorkout', () => {
     startSession(d, 'Strength', d.plans[0].entries, 'gen', false) // nothing ticked
     finishWorkout(d, true)
     expect(d.progressNotes).toHaveLength(2)
+  })
+})
+
+describe('gym lifts', () => {
+  const gymPlan = (weight: number, reps = 10) => plan({ id: 'gen', dayType: 'muscle', entries: [entry('lib-barbell-back-squat', sets(3, reps, weight))] })
+  const lift = (d: ReturnType<typeof data>, done: [reps: number, weight: number][]) => {
+    startSession(d, 'Muscle', d.plans[0].entries, 'gen', false)
+    d.active!.entries[0].sets = done.map(([reps, weight]) => set(reps, weight, true))
+    finishWorkout(d, false)
+  }
+
+  it('the first workout sets the weight: the plan keeps what you lifted and adds a rep', () => {
+    const d = data({ plans: [gymPlan(0)] })
+    lift(d, [[10, 60], [10, 60], [10, 60]])
+    expect(d.plans[0].entries[0].sets.map((s) => [s.reps, s.weight])).toEqual([[11, 60], [11, 60], [11, 60]])
+  })
+
+  it('keeps the weight you lifted even when you miss reps, without adding any', () => {
+    const d = data({ plans: [gymPlan(60)] })
+    lift(d, [[10, 55], [9, 55], [8, 55]])
+    expect(d.progressNotes).toEqual([])
+    expect(d.plans[0].entries[0].sets.map((s) => [s.reps, s.weight])).toEqual([[10, 55], [10, 55], [10, 55]])
+  })
+
+  it('at the top of the rep range, adds 2.5 kg to what you lifted and goes back to the base reps', () => {
+    const d = data({ plans: [gymPlan(60, 15)] }) // muscle ceiling is 15
+    lift(d, [[15, 60], [15, 60], [15, 60]])
+    expect(d.progressNotes).toEqual(['Barbell Back Squat: 3×10 at 62.5 kg'])
+  })
+
+  it('never swaps a gym lift for a harder exercise, even with no weight logged', () => {
+    const e = entry('lib-barbell-back-squat', sets(3, 15))
+    expect(progress(e, 'muscle')).toBeNull()
+    expect(e.exerciseId).toBe('lib-barbell-back-squat')
   })
 })

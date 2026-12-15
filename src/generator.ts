@@ -1,6 +1,6 @@
 import { DEFAULT_REST, newId } from './store'
 import { testLevels } from './fitnessTest'
-import { countsEachSide, MAX_LEVEL } from './library'
+import { countsEachSide, HEAVIEST_LIFT, isLoaded, MAX_LEVEL, needsBench } from './library'
 import type { DayType, Equipment, Exercise, ExerciseEntry, FitnessTest, Level, Pattern, Plan, Section, Session } from './types'
 
 export type { DayType }
@@ -24,6 +24,12 @@ export type DaySpec = { type: DayType; focus: Focus; frequency: number; minimal:
 /** Full sessions sized to the time limit, or the minimal style: three exercises a session. */
 export type Style = 'full' | 'minimal'
 
+/**
+ * What the main work is made of: bodyweight exercises, gym lifts (barbell, dumbbells, cables,
+ * machines), or the best of both for each movement. Warm-ups, core and stretches are the same for all.
+ */
+export type TrainingType = 'calisthenics' | 'gym' | 'mixed'
+
 export type GeneratorSettings = {
   exercises: Exercise[]
   equipment: Equipment[]
@@ -33,6 +39,7 @@ export type GeneratorSettings = {
   now: number // epoch ms, for the history window
   test: FitnessTest | null // starting test: sets levels until you log workouts after it
   preferRings: boolean // pick ring exercises when one is as close to your level as any other
+  trainingType: TrainingType
 }
 
 export type GeneratedDay = { spec: DaySpec; plan: Plan }
@@ -114,7 +121,7 @@ const BASE_LEVEL: Record<Level, number> = { beginner: 2, intermediate: 3, advanc
 const HISTORY_DAYS = 56
 
 /**
- * Difficulty step you can handle for ~6–12 reps, per movement, from the last 8 weeks (and only since
+ * Bodyweight difficulty step you can handle for ~6–12 reps, per movement, from the last 8 weeks (and only since
  * the starting test, so a new test takes over until you train again): an exercise
  * done for 12+ reps (30+ s holds, or 6+ reps with added weight) counts a step above its own
  * difficulty, 6–11 reps (15–29 s) at it, fewer one below. The best result per movement wins.
@@ -128,6 +135,7 @@ export function historyLevels(settings: GeneratorSettings): Partial<Record<Patte
     for (const entry of session.entries) {
       const exercise = byId.get(entry.exerciseId)
       if (!exercise?.pattern || exercise.pattern === 'warmup' || exercise.pattern === 'stretch' || entry.sets.length === 0) continue
+      if (isLoaded(exercise)) continue // the weight, not the exercise, says how strong you are
       const best = Math.max(...entry.sets.map((s) => s.reps))
       const [good, ok] = exercise.measure === 'seconds' ? [30, 15] : [12, 6]
       const weighted = entry.sets.some((s) => s.weight > 0 && s.reps >= 6)
@@ -187,7 +195,7 @@ const SECONDS_PER_REP = 3
 const CIRCUIT_SIZE = 3 // endurance work is split into short circuits (tri-sets) so rest comes every few minutes
 /** Slow eccentric drills: tiring strength builders, never circuit work or ramp-ups. */
 const SLOW_NEGATIVES = new Set(['lib-negative-dip', 'lib-negative-pull-up'])
-/** Endurance reps for vertical pulls: 15 pull-ups a round is unrealistic for most people. */
+/** Endurance reps for bodyweight vertical pulls: 15 pull-ups a round is unrealistic for most people. */
 const ENDURANCE_PULL_REPS = 8
 const SETUP_SECONDS = 30 // moving to and setting up each exercise
 /** Time set aside for the warm-up before main work is sized: it is chosen afterwards, to match it. */
@@ -225,12 +233,31 @@ export function amountFor(exercise: Exercise, type: DayType): number {
   if (pattern === 'core') return exercise.measure === 'seconds' ? (type === 'endurance' ? 40 : 30) : type === 'endurance' ? 15 : 12
   const scheme = SCHEME[type]
   if (exercise.measure === 'seconds') return scheme.hold
-  return type === 'endurance' && pattern === 'vpull' ? ENDURANCE_PULL_REPS : scheme.reps
+  return type === 'endurance' && pattern === 'vpull' && !isLoaded(exercise) ? ENDURANCE_PULL_REPS : scheme.reps
 }
 
 export function isAvailable(exercise: Exercise, equipment: Equipment[]): boolean {
-  return exercise.equipment.length === 0 || exercise.equipment.some((e) => equipment.includes(e))
+  const has = exercise.equipment.length === 0 || exercise.equipment.some((e) => equipment.includes(e))
+  return has && (!needsBench(exercise) || equipment.includes('bench'))
 }
+
+const MAIN_PATTERNS = new Set<Pattern>(['squat', 'lunge', 'hinge', 'hpush', 'vpush', 'hpull', 'vpull'])
+
+/** Whether the training type allows an exercise: it decides the main work and skills, not warm-ups, core or stretches. */
+function fitsType(exercise: Exercise, type: TrainingType): boolean {
+  if (type === 'mixed' || exercise.pattern === null) return true
+  if (exercise.pattern === 'skill') return type === 'calisthenics'
+  if (!MAIN_PATTERNS.has(exercise.pattern)) return true
+  return isLoaded(exercise) === (type === 'gym')
+}
+
+/** The generator may use the exercise: you have its equipment and it fits the training type. */
+const usable = (settings: GeneratorSettings, exercise: Exercise) =>
+  isAvailable(exercise, settings.equipment) && fitsType(exercise, settings.trainingType)
+
+/** How far an exercise is from the target difficulty. Gym lifts top out at the main barbell lifts: past them, weight does the work. */
+const distance = (exercise: Exercise, target: number) =>
+  Math.abs(exercise.level - (isLoaded(exercise) ? Math.min(target, HEAVIEST_LIFT) : target))
 
 /**
  * Best exercise for a pattern: closest to the target difficulty, preferring ones not already used
@@ -247,15 +274,15 @@ function pick(
   circuit = false,
 ): Exercise | null {
   const options = settings.exercises
-    .filter((e) => e.pattern === pattern && isAvailable(e, settings.equipment) && !dayIds.has(e.id))
+    .filter((e) => e.pattern === pattern && usable(settings, e) && !dayIds.has(e.id))
     .filter((e) => !(circuit && SLOW_NEGATIVES.has(e.id)))
   // Prefer rings: only ring exercises, if one is as close to the target difficulty as anything available.
-  const closest = Math.min(...options.map((e) => Math.abs(e.level - target)))
-  const rings = options.filter((e) => e.equipment.includes('rings') && Math.abs(e.level - target) === closest)
+  const closest = Math.min(...options.map((e) => distance(e, target)))
+  const rings = options.filter((e) => e.equipment.includes('rings') && distance(e, target) === closest)
   const scored = (settings.preferRings && rings.length > 0 ? rings : options)
     .map((e) => ({
       e,
-      score: Math.abs(e.level - target) * 2 + (weekIds.has(e.id) ? 1 : 0) + (e.measure === avoidMeasure ? 3 : 0) + random() * 0.9,
+      score: distance(e, target) * 2 + (weekIds.has(e.id) ? 1 : 0) + (e.measure === avoidMeasure ? 3 : 0) + random() * 0.9,
     }))
     .sort((a, b) => a.score - b.score)
   return scored[0]?.e ?? null
@@ -264,7 +291,7 @@ function pick(
 /** The hardest exercise for the same movement that is easier than `main` (random among ties), for a ramp-up set. */
 function easierThan(settings: GeneratorSettings, main: Exercise, dayIds: Set<string>, random: () => number): Exercise | null {
   const options = settings.exercises.filter(
-    (e) => e.pattern === main.pattern && e.level < main.level && isAvailable(e, settings.equipment) && !dayIds.has(e.id) && !SLOW_NEGATIVES.has(e.id),
+    (e) => e.pattern === main.pattern && e.level < main.level && usable(settings, e) && !dayIds.has(e.id) && !SLOW_NEGATIVES.has(e.id),
   )
   if (options.length === 0) return null
   const top = Math.max(...options.map((e) => e.level))
@@ -531,7 +558,7 @@ export function alternative(settings: GeneratorSettings, current: Exercise, dayI
       (e) =>
         e.pattern === current.pattern &&
         Math.abs(e.level - current.level) <= 1 &&
-        isAvailable(e, settings.equipment) &&
+        usable(settings, e) &&
         (e.id === current.id || !dayIds.has(e.id)),
     )
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))

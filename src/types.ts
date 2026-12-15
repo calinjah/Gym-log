@@ -3,7 +3,7 @@ export type Measure = 'reps' | 'seconds'
 /** Movement patterns the workout generator balances. */
 export type Pattern = 'warmup' | 'skill' | 'squat' | 'lunge' | 'hinge' | 'hpush' | 'vpush' | 'hpull' | 'vpull' | 'core' | 'stretch'
 
-export type Equipment = 'bar' | 'rings' | 'dip' | 'band' | 'weights'
+export type Equipment = 'bar' | 'rings' | 'dip' | 'band' | 'barbell' | 'dumbbells' | 'bench' | 'cable' | 'machines' | 'kettlebell'
 
 /** Starting test: max reps (or hold seconds) per test exercise id; exercises not tested are absent. */
 export type FitnessTest = { takenAt: string; results: Record<string, number> }
@@ -75,7 +75,7 @@ export type Hold = {
 }
 
 export type Data = {
-  version: 22
+  version: 23
   unit: Unit
   customExercises: Exercise[]
   plans: Plan[]

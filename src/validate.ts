@@ -114,7 +114,7 @@ const EXERCISE = shape({
 })
 
 const DATA = shape({
-  version: oneOf(22),
+  version: oneOf(23),
   unit: oneOf(...UNITS),
   customExercises: listOf(EXERCISE),
   plans: listOf(shape({ ...WORKOUT, weekdays: listOf(oneOf(0, 1, 2, 3, 4, 5, 6)), dayType: nullable(oneOf(...DAY_TYPES)) })),

@@ -32,7 +32,7 @@ test('every control on every screen has a name a screen reader can read out', as
   await check('Live workout')
   await page.getByRole('button', { name: '+ Add exercise' }).click()
   await check('Exercise picker')
-  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await tab(page, 'History')
   await page.locator('.list-item').first().click()
   await check('Past workout')

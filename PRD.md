@@ -158,14 +158,17 @@ A personal calisthenics workout tracker for one person, used from the iPhone Hom
 
 ## 12. Exercise library and custom exercises
 
-**Behaviour:** About 100 calisthenics exercises tagged with category, muscles, movement pattern, difficulty (1–6) and equipment, searchable by name or muscle; plus your own exercises.
+**Behaviour:** About 100 calisthenics exercises and 28 gym lifts (barbell, dumbbells, kettlebell, cables, machines) tagged with category, muscles, movement pattern, difficulty (1–6) and equipment, searchable by name or muscle; plus your own exercises.
 
 **Acceptance criteria**
 - Custom exercises can be created (also from the workout's picker), edited and deleted, measured in reps or seconds, and tagged so the generator can use them.
+- Equipment: Pull-up bar, Rings, Dip bars, Bands, Barbell & rack, Dumbbells, Bench, Cable machine, Weight machines, Kettlebell. An exercise needs any one of its listed items; bench presses and the hip thrust also need the bench.
+- A gym lift is an exercise that needs only gym equipment (yours too). Its difficulty step says how demanding the lift is: 1 machines and cables, 2 dumbbells and kettlebells, 3 secondary free-weight lifts, 4 the main barbell lifts. Its weight column reads "kg" (the whole weight), not "+kg".
 
 **Edge cases**
 - An exercise used in a workout, plan or swap trail can't be deleted.
 - Long and emoji names fit on a 320 px screen.
+- Data from before v23 had one "Weights / kettlebell" option: it becomes all six gym items, for your equipment and your own exercises.
 
 ## 13. Skill paths
 
@@ -180,7 +183,7 @@ A personal calisthenics workout tracker for one person, used from the iPhone Hom
 
 ## 14. Weekly programme generator
 
-**Behaviour:** Pick 2–4 training days, 45 or 60 minutes, full or minimal style, your level and equipment; it builds a week of plans offline. Preview, swap exercises, regenerate a day, then save.
+**Behaviour:** Pick 2–4 training days, the training type (Calisthenics, Gym or Mixed), 45 or 60 minutes, full or minimal style, your level and equipment; it builds a week of plans offline. Preview, swap exercises, regenerate a day, then save.
 
 **Acceptance criteria**
 - Each session runs warm-up → (strength days) skill → main work → core → stretches, with section headings.
@@ -190,9 +193,13 @@ A personal calisthenics workout tracker for one person, used from the iPhone Hom
 - Only the chosen equipment is used, with no duplicate exercises in a session. "Prefer rings" uses a ring version only when it is as close to your level as anything else.
 - Minimal style: A (vertical pull + push, squat/lunge) and B (horizontal pull + push, hinge), 3×10, about 25–35 minutes.
 - Saving replaces the previous generated plans only; your own plans stay.
+- Training type decides the main work (and the skill block): Calisthenics uses only bodyweight exercises, even with gym equipment ticked; Gym uses only gym lifts and has no skill block; Mixed picks the best fit for each movement from both. Warm-ups, core and stretches are bodyweight for all three. Swaps (⇄) stay within the training type.
+- Gym lifts are chosen by the same level rules, capped at the main barbell lifts (step 4): strength days aim for the big barbell lifts, endurance days lighter ones; an advanced lifter gets the barbell lifts, not harder ones.
+- Gym lifts start with no weight; in the workout each shows "Pick a weight you could lift for these reps with about 2 to spare." until a weight is entered.
 
 **Edge cases**
-- Every combination of days × length × level × equipment × style passes the rules above (unit-tested).
+- Every combination of days × length × level × equipment × style passes the rules above (unit-tested), and Gym weeks for several gym set-ups (full gym, dumbbells and bench, barbell with bench and cables, machines and cables, dumbbells and kettlebell).
+- Gym with too little equipment for a movement leaves that movement out (e.g. no bench: no bench presses); with nothing for the session it says no exercises match.
 - Equipment changed after plans exist doesn't break existing plans.
 
 ## 15. Levels, starting test, progression and deloads
@@ -202,6 +209,8 @@ A personal calisthenics workout tracker for one person, used from the iPhone Hom
 **Acceptance criteria**
 - Starting test: 6–11 reps = the exercise's own difficulty, 12–19 one above, 20+ two above, 1–5 one below, 0 two below; skipped exercises fall back to the level.
 - Finishing a generated plan with every target hit adds +1 rep (+5 s, +2 s for skills) up to the day type's ceiling, then +2.5 kg if weighted, else the next harder variation; a "Next time" card lists the changes.
+- Gym lifts: after every workout of a generated plan the plan keeps the heaviest weight you lifted (even if you missed reps: then no rep is added). They progress only by weight, never to another exercise; with no weight logged they stay as they are.
+- Bodyweight exercises and gym lifts never turn into each other (progression and Easier/Harder), and gym lifts don't set your bodyweight level from history.
 - Deload weeks start with about half the sets and an easier effort target, don't trigger progression, and are shaded on the calendar.
 
 **Edge cases**

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { deloadEntries, isDeloadWeek } from './deload'
 import { dayKey } from './format'
-import { LIBRARY } from './library'
+import { GYM_EQUIPMENT, LIBRARY } from './library'
 import { validateData } from './validate'
 import type { Data, Exercise, ExerciseEntry, Plan, Session, Unit } from './types'
 
@@ -12,7 +12,7 @@ export const LB_PER_KG = 2.20462
 export const DEFAULT_BEEP_VOLUME = 0.7
 
 const EMPTY: Data = {
-  version: 22,
+  version: 23,
   unit: 'kg',
   customExercises: [],
   plans: [],
@@ -24,7 +24,7 @@ const EMPTY: Data = {
   schedule: {},
   pinnedThrough: null,
   pastPlanNames: {},
-  equipment: ['bar', 'rings', 'dip', 'band', 'weights'],
+  equipment: ['bar', 'rings', 'dip', 'band', ...GYM_EQUIPMENT],
   preferRings: false,
   level: 'intermediate',
   beepVolume: DEFAULT_BEEP_VOLUME,
@@ -113,7 +113,13 @@ export function parseData(json: string): Data {
     }
     data = { ...mapEntries(data, split), version: 22 }
   }
-  if (data.version > 22) throw new Error('This file is from a newer version of the app: update the app first')
+  if (data.version === 22) {
+    // v23 splits "Weights / kettlebell" into the gym's equipment: whatever needed it can now use any of them.
+    const split = (list: unknown) => (list as string[]).flatMap((e) => (e === 'weights' ? GYM_EQUIPMENT : [e]))
+    const customExercises = (data.customExercises as Record<string, unknown>[]).map((e) => ({ ...e, equipment: split(e.equipment) }))
+    data = { ...data, version: 23, equipment: split(data.equipment), customExercises }
+  }
+  if (data.version > 23) throw new Error('This file is from a newer version of the app: update the app first')
   validateData(data)
   return data
 }

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { formatDate, formatSet } from '../format'
 import { SECTION_LABELS } from '../labels'
-import { countsEachSide } from '../library'
+import { countsEachSide, isLoaded } from '../library'
 import { nextSet, setDone, startHold } from '../sets'
 import { unlockAudio } from '../sound'
 import { beats, personalBest } from '../stats'
@@ -255,6 +255,9 @@ export function WorkoutEditor({ data, update, workout, edit, live, showDetails, 
               {countsEachSide(exercise) && (
                 <p className="muted small">{exercise.measure === 'seconds' ? 'Hold for this long on each side.' : 'Reps are for each side.'}</p>
               )}
+              {isLoaded(exercise) && entry.sets.every((set) => set.weight === 0) && (
+                <p className="muted small">Pick a weight you could lift for these reps with about 2 to spare.</p>
+              )}
               {last && lastSets && (
                 <p className="muted small">
                   Last ({formatDate(last.startedAt)}): {lastSets.map((set) => formatSet(set, exercise, data.unit)).join(', ')}
@@ -279,7 +282,7 @@ export function WorkoutEditor({ data, update, workout, edit, live, showDetails, 
                 <thead>
                   <tr>
                     <th>Set</th>
-                    <th>+{data.unit}</th>
+                    <th>{isLoaded(exercise) ? '' : '+'}{data.unit}</th>
                     <th>{amountLabel}</th>
                     {live && <th>Done</th>}
                   </tr>

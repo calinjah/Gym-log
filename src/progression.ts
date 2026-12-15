@@ -1,4 +1,5 @@
 import { amountFor, isAvailable } from './generator'
+import { isLoaded } from './library'
 import { allExercises, finishSession } from './store'
 import type { Data, DayType, Equipment, Exercise, ExerciseEntry, SetEntry, Unit } from './types'
 
@@ -6,7 +7,8 @@ import type { Data, DayType, Equipment, Exercise, ExerciseEntry, SetEntry, Unit 
  * Auto-progression for generated plans: when a finished workout hits every target set of an
  * exercise, next time asks for a little more — reps (or hold seconds) first, up to a ceiling for
  * the day type; at the ceiling, more weight if the exercise is weighted, otherwise the next harder
- * variation of the same movement, starting again from the base reps.
+ * variation of the same movement, starting again from the base reps. Gym lifts always progress by
+ * weight, and their plan keeps the weight you last lifted.
  */
 
 /** Rep and hold ceilings per day type; past these, progress comes from load or a harder variation. */
@@ -24,7 +26,7 @@ function ceilingFor(exercise: Exercise, type: DayType): number {
   const seconds = exercise.measure === 'seconds'
   if (exercise.pattern === 'skill') return seconds ? SKILL_CEILING.hold : SKILL_CEILING.reps
   if (exercise.pattern === 'core') return seconds ? CORE_CEILING.hold : CORE_CEILING.reps
-  if (!seconds && type === 'endurance' && exercise.pattern === 'vpull') return ENDURANCE_PULL_CEILING
+  if (!seconds && type === 'endurance' && exercise.pattern === 'vpull' && !isLoaded(exercise)) return ENDURANCE_PULL_CEILING
   return seconds ? CEILING[type].hold : CEILING[type].reps
 }
 
@@ -37,7 +39,8 @@ export function hitTarget(planned: SetEntry[], done: SetEntry[]): boolean {
 
 /**
  * The closest easier or harder exercise for the same movement that you can do with your equipment
- * (ties by name), or null if there is none. Exercises without a movement have no variations.
+ * (ties by name), or null if there is none. Exercises without a movement have no variations; gym lifts
+ * vary only to gym lifts, bodyweight exercises only to bodyweight ones.
  */
 export function nextVariation(
   exercise: Exercise,
@@ -50,7 +53,14 @@ export function nextVariation(
   const step = direction === 'harder' ? 1 : -1
   return (
     exercises
-      .filter((e) => e.pattern === exercise.pattern && (e.level - exercise.level) * step > 0 && isAvailable(e, equipment) && !exclude.has(e.id))
+      .filter(
+        (e) =>
+          e.pattern === exercise.pattern &&
+          isLoaded(e) === isLoaded(exercise) &&
+          (e.level - exercise.level) * step > 0 &&
+          isAvailable(e, equipment) &&
+          !exclude.has(e.id),
+      )
       .sort((a, b) => (a.level - b.level) * step || a.name.localeCompare(b.name))[0] ?? null
   )
 }
@@ -81,6 +91,7 @@ export function progressEntry(
     for (const s of entry.sets) Object.assign(s, { reps: base, weight: heavier })
     return `${exercise.name}: ${sets}×${amountText(exercise, base)} at ${heavier} ${unit}`
   }
+  if (isLoaded(exercise)) return null // no weight logged yet: nothing to add to
   const harder = nextVariation(exercise, exercises, equipment, planIds, 'harder')
   if (!harder) return null
   const harderBase = amountFor(harder, type)
@@ -108,11 +119,19 @@ export function finishWorkout(d: Data, keepUnticked: boolean) {
     if (!exercise) throw new Error(`Unknown exercise ${entry.exerciseId}`)
     if (exercise.pattern === 'warmup' || exercise.pattern === 'stretch' || entry.section === 'rampUp') continue
     const done = session.entries.find((e) => e.exerciseId === entry.exerciseId)?.sets ?? []
-    if (!hitTarget(entry.sets, done)) continue
+    const hit = hitTarget(entry.sets, done)
+    if (isLoaded(exercise)) keepLiftedWeight(entry, done)
+    if (!hit) continue
     const note = progressEntry(entry, exercise, plan.dayType, exercises, d.equipment, d.unit, planIds)
     if (note) {
       d.progressNotes.push(note)
       planIds.add(entry.exerciseId)
     }
   }
+}
+
+/** A gym lift's plan takes the heaviest weight you lifted in the workout, if you logged one. */
+function keepLiftedWeight(entry: ExerciseEntry, done: SetEntry[]) {
+  const lifted = Math.max(0, ...done.map((s) => s.weight))
+  if (lifted > 0) for (const s of entry.sets) s.weight = lifted
 }

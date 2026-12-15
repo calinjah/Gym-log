@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { alternative, estimateMinutes, generateProgramme, historyLevels, isAvailable, regenerateDay, splitFor, STRETCH_FOR, WARMUP_FOR, type GeneratorSettings } from './generator'
-import { LIBRARY } from './library'
+import { alternative, amountFor, estimateMinutes, generateProgramme, historyLevels, isAvailable, regenerateDay, splitFor, STRETCH_FOR, WARMUP_FOR, type GeneratorSettings, type TrainingType } from './generator'
+import { GYM_EQUIPMENT, isLoaded, LIBRARY } from './library'
 import { blankExercise } from './store'
 import type { Equipment, Exercise, Level, Plan } from './types'
+import { entry, session, set } from './test/fixtures'
 
 /** Seeded random numbers so any failure can be reproduced. */
 const seeded = (seed: number) => () => {
@@ -14,7 +15,7 @@ const byId = new Map(LIBRARY.map((e) => [e.id, e]))
 const NOW = Date.parse('2026-10-09T10:00:00Z')
 const ex = (plan: Plan, i: number) => byId.get(plan.entries[i].exerciseId)!
 
-const ALL: Equipment[] = ['bar', 'rings', 'dip', 'band', 'weights']
+const ALL: Equipment[] = ['bar', 'rings', 'dip', 'band', ...GYM_EQUIPMENT]
 const EQUIPMENT_SETS: Equipment[][] = [ALL, [], ['bar'], ['rings'], ['dip', 'band'], ['bar', 'dip'], ['band']]
 const LEVELS: Level[] = ['beginner', 'intermediate', 'advanced']
 const WEEKS: number[][] = [[1, 4], [0, 2, 4], [0, 1, 3, 4]]
@@ -59,7 +60,7 @@ describe('session length estimate', () => {
 describe('programme generator rules', () => {
   it(`holds for all ${cases.length} generated weeks`, () => {
     for (const c of cases) {
-      const settings: GeneratorSettings = { exercises: LIBRARY, equipment: c.equipment, level: c.level, minutes: c.minutes, sessions: [], now: NOW, test: null, preferRings: false }
+      const settings: GeneratorSettings = { exercises: LIBRARY, equipment: c.equipment, level: c.level, minutes: c.minutes, sessions: [], now: NOW, test: null, preferRings: false, trainingType: 'calisthenics' }
       const week = generateProgramme(settings, c.weekdays, seeded(c.seed))
       const where = JSON.stringify(c)
 
@@ -71,6 +72,8 @@ describe('programme generator rules', () => {
         const exercises = plan.entries.map((_, i) => ex(plan, i))
         const patterns = exercises.map((e) => e.pattern)
         const main = exercises.filter((e) => !['warmup', 'skill', 'core', 'stretch'].includes(e.pattern ?? ''))
+        // Calisthenics: no gym lifts, even with gym equipment ticked.
+        expect(exercises.some(isLoaded), at).toBe(false)
 
         // Fits the chosen time (it may end early: volume, not time, decides how much main work there is).
         expect(estimateMinutes(plan, byId), at).toBeLessThanOrEqual(c.minutes)
@@ -146,7 +149,7 @@ describe('programme generator rules', () => {
   it('gives every muscle group 10–20 hard sets a week, like a trainer would', () => {
     for (const weekdays of [[0, 2, 4], [0, 1, 3, 4]]) {
       for (const level of LEVELS) {
-        const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level, minutes: 60, sessions: [], now: NOW, test: null, preferRings: false }
+        const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level, minutes: 60, sessions: [], now: NOW, test: null, preferRings: false, trainingType: 'calisthenics' }
         const weekly = weeklySets(generateProgramme(settings, weekdays, seeded(5)).map((d) => d.plan))
         for (const group of ['push', 'pull', 'legs', 'hips']) {
           expect(weekly[group], `${weekdays.length} days ${level} ${group}`).toBeGreaterThanOrEqual(10)
@@ -157,7 +160,7 @@ describe('programme generator rules', () => {
   })
 
   it('when time is short, does fewer sets of everything before dropping a muscle group', () => {
-    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 45, sessions: [], now: NOW, test: null, preferRings: false }
+    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 45, sessions: [], now: NOW, test: null, preferRings: false, trainingType: 'calisthenics' }
     const [strength] = generateProgramme(settings, [0, 3], seeded(2))
     const main = strength.plan.entries.filter((e) => !e.section).map((e) => ({ e, ex: byId.get(e.exerciseId)! }))
     expect(main.every(({ e }) => e.sets.length === 3), 'cut from 4 sets to 3').toBe(true)
@@ -166,7 +169,7 @@ describe('programme generator rules', () => {
   })
 
   it('uses harder variations on strength days than on endurance days', () => {
-    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false }
+    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false, trainingType: 'calisthenics' }
     const [strength, , endurance] = generateProgramme(settings, [0, 2, 4], seeded(7))
     const avg = (p: Plan) => {
       const main = p.entries.map((e) => byId.get(e.exerciseId)!).filter((e) => !['warmup', 'skill', 'core', 'stretch'].includes(e.pattern!))
@@ -176,8 +179,8 @@ describe('programme generator rules', () => {
   })
 
   it('includes your own exercises once they are tagged', () => {
-    const goblet: Exercise = { ...blankExercise(), name: 'Goblet squat', pattern: 'squat', level: 3, equipment: ['weights'] }
-    const settings: GeneratorSettings = { exercises: [...LIBRARY, goblet], equipment: ['weights'], level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false }
+    const goblet: Exercise = { ...blankExercise(), name: 'Goblet squat', pattern: 'squat', level: 3, equipment: ['dumbbells'] }
+    const settings: GeneratorSettings = { exercises: [...LIBRARY, goblet], equipment: ['dumbbells'], level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false, trainingType: 'mixed' }
     // One of several squats at its difficulty, so it appears in some weeks, not all.
     const used = Array.from({ length: 20 }, (_, i) => i + 1).some((seed) =>
       generateProgramme(settings, [0, 2, 4], seeded(seed)).some((d) => d.plan.entries.some((e) => e.exerciseId === goblet.id)),
@@ -186,7 +189,7 @@ describe('programme generator rules', () => {
   })
 
   it('warms up the joints each session loads: upper body on upper days, legs on leg days', () => {
-    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false }
+    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false, trainingType: 'calisthenics' }
     const week = generateProgramme(settings, [0, 1, 3, 4], seeded(3))
     const warmups = (p: Plan) => p.entries.map((e) => byId.get(e.exerciseId)!).filter((e) => e.pattern === 'warmup').map((e) => e.id)
     const upperPrep = new Set([...WARMUP_FOR.vpull, ...WARMUP_FOR.hpull, ...WARMUP_FOR.vpush, ...WARMUP_FOR.hpush, ...WARMUP_FOR.skill])
@@ -200,7 +203,7 @@ describe('programme generator rules', () => {
   })
 
   it('stretches the muscles each session worked: upper body on upper days, legs on leg days', () => {
-    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false }
+    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false, trainingType: 'calisthenics' }
     const week = generateProgramme(settings, [0, 1, 3, 4], seeded(3))
     const stretches = (p: Plan) => p.entries.map((e) => byId.get(e.exerciseId)!).filter((e) => e.pattern === 'stretch').map((e) => e.id)
     const upper = new Set([...STRETCH_FOR.vpull, ...STRETCH_FOR.hpull, ...STRETCH_FOR.vpush, ...STRETCH_FOR.hpush, ...STRETCH_FOR.skill])
@@ -215,7 +218,7 @@ describe('programme generator rules', () => {
   })
 
   it('a new session for one day always differs from the one it replaces', () => {
-    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false }
+    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false, trainingType: 'calisthenics' }
     for (let seed = 1; seed <= 200; seed++) {
       const week = generateProgramme(settings, [0, 2, 4], seeded(seed))
       const ids = (d: { plan: Plan }) => d.plan.entries.map((e) => e.exerciseId).join()
@@ -238,9 +241,9 @@ describe('minimal style: three exercises a session', () => {
       for (const level of LEVELS) {
         for (const equipment of EQUIPMENT_SETS) {
           for (const preferRings of [false, true]) {
-            const settings: GeneratorSettings = { exercises: LIBRARY, equipment, level, minutes: 60, sessions: [], now: NOW, test: null, preferRings }
+            const settings: GeneratorSettings = { exercises: LIBRARY, equipment, level, minutes: 60, sessions: [], now: NOW, test: null, preferRings, trainingType: 'calisthenics' }
             const week = generateProgramme(settings, weekdays, seeded(weekdays.length + equipment.length), 'minimal')
-            const at = JSON.stringify({ weekdays, level, equipment, preferRings })
+            const at = JSON.stringify({ weekdays, level, equipment, preferRings, trainingType: 'calisthenics' })
             // Workouts A and B alternate through the chosen days (A, B, A for three).
             expect(week.map((d) => d.plan.name), at).toEqual(['Minimal A', 'Minimal B'])
             expect(week.map((d) => d.plan.weekdays), at).toEqual([weekdays.filter((_, i) => i % 2 === 0), weekdays.filter((_, i) => i % 2 === 1)])
@@ -268,7 +271,7 @@ describe('minimal style: three exercises a session', () => {
   })
 
   it('a new session for one minimal day keeps it the same workout on the same days', () => {
-    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false }
+    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false, trainingType: 'calisthenics' }
     const week = generateProgramme(settings, [0, 2, 4], seeded(4), 'minimal')
     const day = regenerateDay(settings, week, 0, seeded(9))
     expect(day.plan.name).toBe('Minimal A')
@@ -278,7 +281,7 @@ describe('minimal style: three exercises a session', () => {
 
 describe('prefer rings', () => {
   it('picks the ring version when one is as close to your level, never one further away', () => {
-    const settings = (preferRings: boolean): GeneratorSettings => ({ exercises: LIBRARY, equipment: ALL, level: 'advanced', minutes: 60, sessions: [], now: NOW, test: null, preferRings })
+    const settings = (preferRings: boolean): GeneratorSettings => ({ exercises: LIBRARY, equipment: ALL, level: 'advanced', minutes: 60, sessions: [], now: NOW, test: null, preferRings, trainingType: 'calisthenics' })
     const vpush = (preferRings: boolean, seed: number) =>
       generateProgramme(settings(preferRings), [0, 2, 4], seeded(seed), 'minimal')[0].plan.entries.filter((e) => !e.section).map((e) => byId.get(e.exerciseId)!).find((e) => e.pattern === 'vpush')!
     const seeds = Array.from({ length: 12 }, (_, i) => i * 104_729 + 17) // spread out: nearby seeds start alike
@@ -298,7 +301,7 @@ describe('prefer rings', () => {
 })
 
 describe('swapping an exercise', () => {
-  const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false }
+  const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions: [], now: NOW, test: null, preferRings: false, trainingType: 'calisthenics' }
   const pullUp = byId.get('lib-pull-up')!
 
   it('offers the same movement at a similar difficulty, available and not already in the session', () => {
@@ -336,7 +339,7 @@ describe('difficulty from your history', () => {
     entries: [{ exerciseId: id, sets: sets.map(([reps, weight = 0]) => ({ reps, weight, done: true })), section: null, notes: '', rest: 90, supersetWithPrevious: false, swappedFrom: [] }],
   })
   const levels = (sessions: ReturnType<typeof done>[]) =>
-    historyLevels({ exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions, now: NOW, test: null, preferRings: false })
+    historyLevels({ exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions, now: NOW, test: null, preferRings: false, trainingType: 'calisthenics' })
 
   it('scores each movement from your best recent set', () => {
     expect(levels([done('lib-pull-up', [[12]])]).vpull).toBe(4) // level 3, 12+ reps → a step above
@@ -359,7 +362,7 @@ describe('difficulty from your history', () => {
 
   it('picks harder pulls for a strong puller while legs follow the level setting', () => {
     const sessions = [done('lib-archer-pull-up', [[8]])] // level 5 pulling
-    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions, now: NOW, test: null, preferRings: false }
+    const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'intermediate', minutes: 60, sessions, now: NOW, test: null, preferRings: false, trainingType: 'calisthenics' }
     const [strength] = generateProgramme(settings, [0, 2, 4], seeded(3))
     const main = strength.plan.entries.map((e) => byId.get(e.exerciseId)!)
     expect(Math.min(...main.filter((e) => e.pattern === 'vpull').map((e) => e.level))).toBeGreaterThanOrEqual(4)
@@ -369,7 +372,7 @@ describe('difficulty from your history', () => {
   it('the starting test sets levels, until you log workouts after it', () => {
     const strongPuller = { takenAt: daysAgo(3), results: { 'lib-pull-up': 20 } } // level 5 pulling
     const vpullLevels = (sessions: ReturnType<typeof done>[]) => {
-      const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'beginner', minutes: 60, sessions, now: NOW, test: strongPuller, preferRings: false }
+      const settings: GeneratorSettings = { exercises: LIBRARY, equipment: ALL, level: 'beginner', minutes: 60, sessions, now: NOW, test: strongPuller, preferRings: false, trainingType: 'calisthenics' }
       const [strength] = generateProgramme(settings, [0, 2, 4], seeded(3))
       return strength.plan.entries.filter((e) => !e.section).map((e) => byId.get(e.exerciseId)!).filter((e) => e.pattern === 'vpull').map((e) => e.level)
     }
@@ -379,20 +382,112 @@ describe('difficulty from your history', () => {
   })
 
   it('pre-fills the weight you last used', () => {
-    const goblet: Exercise = { ...blankExercise(), id: 'goblet', name: 'Goblet squat', pattern: 'squat', level: 3, equipment: ['weights'] }
+    const goblet: Exercise = { ...blankExercise(), id: 'goblet', name: 'Goblet squat', pattern: 'squat', level: 3, equipment: ['dumbbells'] }
     const settings: GeneratorSettings = {
       exercises: [...LIBRARY, goblet],
-      equipment: ['weights'],
+      equipment: ['dumbbells'],
       level: 'intermediate',
       minutes: 60,
       sessions: [done('goblet', [[10, 16], [10, 20]])],
       now: NOW,
       test: null,
       preferRings: false,
+      trainingType: 'mixed',
     }
     const entries = [1, 2, 3, 4, 5, 6].flatMap((seed) => generateProgramme(settings, [0, 2, 4], seeded(seed)).flatMap((d) => d.plan.entries))
     const gobletEntry = entries.find((e) => e.exerciseId === 'goblet')!
     expect(gobletEntry.sets.every((s) => s.weight === 20)).toBe(true)
     expect(entries.filter((e) => e.exerciseId !== 'goblet').every((e) => e.sets.every((s) => s.weight === 0))).toBe(true)
+  })
+})
+
+describe('gym and mixed training', () => {
+  const GYMS: Equipment[][] = [GYM_EQUIPMENT, ['dumbbells', 'bench'], ['barbell', 'bench', 'cable'], ['machines', 'cable'], ['dumbbells', 'kettlebell']]
+  const settings = (equipment: Equipment[], level: Level, minutes: number, trainingType: TrainingType): GeneratorSettings => ({
+    exercises: LIBRARY,
+    equipment,
+    level,
+    minutes,
+    sessions: [],
+    now: NOW,
+    test: null,
+    preferRings: false,
+    trainingType,
+  })
+
+  it('gym: main work is only gym lifts, with bodyweight warm-ups, core and stretches, and no skills', () => {
+    for (const weekdays of WEEKS) for (const minutes of [45, 60]) for (const level of LEVELS) for (const equipment of GYMS) {
+      for (const seed of [1, 2, 3]) {
+        const week = generateProgramme(settings(equipment, level, minutes, 'gym'), weekdays, seeded(seed * 104_729 + 17))
+        for (const { spec, plan } of week) {
+          const at = `${JSON.stringify({ weekdays, minutes, level, equipment, seed })} ${plan.name}`
+          const exercises = plan.entries.map((_, i) => ex(plan, i))
+          const main = plan.entries.filter((e) => !e.section).map((e) => byId.get(e.exerciseId)!)
+          expect(main.length, at).toBeGreaterThanOrEqual(2)
+          expect(main.every(isLoaded), at).toBe(true)
+          expect(exercises.filter((e) => !isLoaded(e)).every((e) => ['warmup', 'core', 'stretch'].includes(e.pattern!)), at).toBe(true)
+          expect(exercises.some((e) => e.pattern === 'skill'), at).toBe(false)
+          expect(exercises.every((e) => isAvailable(e, equipment)), at).toBe(true)
+          expect(estimateMinutes(plan, byId), at).toBeLessThanOrEqual(minutes)
+          if (spec.focus !== 'upper') expect(main.some((e) => LEGS.includes(e.pattern!)), at).toBe(true)
+          if (spec.focus !== 'lower') expect(main.some((e) => PUSH.includes(e.pattern!)), at).toBe(true)
+          expect(plan.entries.every((e) => e.sets.every((s) => s.weight === 0)), at).toBe(true) // no history: you pick the first weights
+        }
+      }
+    }
+  })
+
+  it('mixed: uses both bodyweight exercises and gym lifts', () => {
+    const main = [1, 2, 3, 4, 5].flatMap((seed) =>
+      generateProgramme(settings([...ALL], 'intermediate', 60, 'mixed'), [0, 2, 4], seeded(seed * 104_729 + 17)).flatMap((d) =>
+        d.plan.entries.filter((e) => !e.section).map((e) => byId.get(e.exerciseId)!),
+      ),
+    )
+    expect(main.some(isLoaded)).toBe(true)
+    expect(main.some((e) => !isLoaded(e))).toBe(true)
+  })
+
+  it('bench exercises need a bench as well', () => {
+    const benchPress = (equipment: Equipment[]) =>
+      Array.from({ length: 10 }, (_, i) => i * 104_729 + 17).some((seed) =>
+        generateProgramme(settings(equipment, 'intermediate', 60, 'gym'), [0, 2, 4], seeded(seed)).some((d) =>
+          d.plan.entries.some((e) => e.exerciseId === 'lib-dumbbell-bench-press'),
+        ),
+      )
+    expect(benchPress(['dumbbells'])).toBe(false)
+    expect(benchPress(['dumbbells', 'bench'])).toBe(true)
+  })
+
+  it('gym strength days use the big lifts, endurance days lighter ones; an advanced lifter tops out at the barbell lifts', () => {
+    for (const level of ['intermediate', 'advanced'] as const) {
+      const week = generateProgramme(settings(GYM_EQUIPMENT, level, 60, 'gym'), [0, 2, 4], seeded(17))
+      const main = (type: string) => week.find((d) => d.spec.type === type)!.plan.entries.filter((e) => !e.section).map((e) => byId.get(e.exerciseId)!)
+      const squat = main('strength').find((e) => e.pattern === 'squat')!
+      expect(squat.id, level).toBe('lib-barbell-back-squat')
+      const avg = (list: Exercise[]) => list.reduce((s, e) => s + e.level, 0) / list.length
+      expect(avg(main('strength')), level).toBeGreaterThan(avg(main('endurance')))
+    }
+  })
+
+  it('swaps stay within the training type', () => {
+    const gym = settings(ALL, 'intermediate', 60, 'gym')
+    const seen = new Set<string>()
+    let current = byId.get('lib-barbell-back-squat')!
+    for (let i = 0; i < 10; i++) {
+      seen.add(current.id)
+      current = alternative(gym, current, new Set([current.id]))!
+    }
+    expect([...seen].every((id) => isLoaded(byId.get(id)!))).toBe(true)
+    expect(alternative(settings(ALL, 'intermediate', 60, 'calisthenics'), byId.get('lib-push-up')!, new Set())!.id).not.toContain('bench')
+  })
+
+  it('endurance pulldowns get the full endurance reps (the lower pull-up count is for bodyweight)', () => {
+    expect(amountFor(byId.get('lib-lat-pulldown')!, 'endurance')).toBe(15)
+    expect(amountFor(byId.get('lib-pull-up')!, 'endurance')).toBe(8)
+  })
+
+  it('gym lifts do not set your bodyweight level', () => {
+    const legPress = { ...session(), startedAt: new Date(NOW - 86_400_000).toISOString(), entries: [entry('lib-leg-press', [set(15, 100)])] }
+    expect(historyLevels({ ...settings(ALL, 'intermediate', 60, 'mixed'), sessions: [legPress] }).squat).toBeUndefined()
   })
 })

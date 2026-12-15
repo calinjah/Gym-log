@@ -27,7 +27,12 @@ export const EQUIPMENT_LABELS: Record<Equipment, string> = {
   rings: 'Rings',
   dip: 'Dip bars',
   band: 'Bands',
-  weights: 'Weights / kettlebell',
+  barbell: 'Barbell & rack',
+  dumbbells: 'Dumbbells',
+  bench: 'Bench',
+  cable: 'Cable machine',
+  machines: 'Weight machines',
+  kettlebell: 'Kettlebell',
 }
 
 export const LEVEL_LABELS: Record<Level, string> = {

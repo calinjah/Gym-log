@@ -134,11 +134,11 @@ test.describe('logging a workout', () => {
     await page.getByLabel('Name', { exact: true }).fill('Kettlebell swing')
     await page.getByLabel('Category').fill('Legs')
     await page.getByLabel(/Movement pattern/).selectOption('hinge')
-    await page.getByRole('button', { name: 'Weights / kettlebell' }).click()
+    await page.getByRole('button', { name: 'Kettlebell', exact: true }).click()
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.locator('.entry h3')).toHaveText('Kettlebell swing')
     const d = await saved(page)
-    expect(d.customExercises[0]).toMatchObject({ name: 'Kettlebell swing', pattern: 'hinge', equipment: ['weights'], custom: true })
+    expect(d.customExercises[0]).toMatchObject({ name: 'Kettlebell swing', pattern: 'hinge', equipment: ['kettlebell'], custom: true })
   })
 
   test('reorders and removes exercises', async ({ page }) => {
@@ -608,6 +608,6 @@ test.describe('sections of a programme', () => {
     await expect(page.locator('.section-heading')).toHaveText(['Warm-up', 'Main'])
     await expect(page.getByLabel('Band Pull-apart notes')).toHaveValue('')
     await expect(page.getByLabel('Pull-up notes')).toHaveValue('felt strong')
-    await expect.poll(async () => (await saved(page)).version).toBe(22)
+    await expect.poll(async () => (await saved(page)).version).toBe(23)
   })
 })

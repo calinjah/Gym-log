@@ -15,12 +15,12 @@ export { expect }
 export const NOW = new Date('2026-10-09T10:00:00+01:00')
 export const TODAY = '2026-10-09'
 
-const ALL_EQUIPMENT = ['bar', 'rings', 'dip', 'band', 'weights']
+const ALL_EQUIPMENT = ['bar', 'rings', 'dip', 'band', 'barbell', 'dumbbells', 'bench', 'cable', 'machines', 'kettlebell']
 
 /** Current-version app data with overrides, in the shape the app stores. */
 export function appData(overrides: Record<string, unknown> = {}) {
   return {
-    version: 22,
+    version: 23,
     unit: 'kg',
     customExercises: [],
     plans: [],
