@@ -89,7 +89,9 @@ const FULL_CORE_MINUTES = 60
 /** Main-work patterns in priority order; pairs read push+pull (or quads+hips) so they superset well. */
 const MAIN: Record<DayType, Record<Focus, MainPattern[]>> = {
   strength: {
-    full: ['vpull', 'vpush', 'squat', 'hinge', 'hpull', 'hpush', 'lunge'],
+    // Chest press before overhead press: it trains the chest and the front shoulders, an overhead press only the
+    // shoulders, and 3-day weeks fit one push on this day (user's choice, after Mondays had no chest work).
+    full: ['vpull', 'hpush', 'squat', 'hinge', 'hpull', 'vpush', 'lunge'],
     upper: ['vpull', 'vpush', 'hpull', 'hpush', 'vpull', 'vpush'],
     lower: ['squat', 'hinge', 'lunge', 'hinge', 'squat', 'lunge'],
   },
