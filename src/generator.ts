@@ -413,7 +413,8 @@ export function generateDay(settings: GeneratorSettings, spec: DaySpec, weekIds:
   // everything, then drop exercises, so every group loses volume evenly over the week.
   mainItems.sort((a, b) => a.rank - b.rank)
   while (sets > MIN_SETS && mainSeconds(mainItems) > budget) sets -= 1
-  // Exercises are dropped from the group with the most sets this week, counting the other days (ties: the last one).
+  // Exercises are dropped from the group with the most sets this week, counting the other days. Ties drop a pull
+  // first (a tight 45-minute day keeps its legs and loses its pull: user's choice), then the last one.
   const weekSets = groupSets(otherDays, byId)
   const dropOne = () => {
     const total = (i: (typeof mainItems)[number]) => {
@@ -421,7 +422,11 @@ export function generateDay(settings: GeneratorSettings, spec: DaySpec, weekIds:
       return (weekSets[group] ?? 0) + sets * mainItems.filter((m) => GROUP[m.exercise.pattern as MainPattern] === group).length
     }
     let drop = mainItems.length - 1
-    for (let k = mainItems.length - 2; k >= 0; k--) if (total(mainItems[k]) > total(mainItems[drop])) drop = k
+    const isPull = (i: (typeof mainItems)[number]) => GROUP[i.exercise.pattern as MainPattern] === 'pull'
+    for (let k = mainItems.length - 2; k >= 0; k--) {
+      const [a, b] = [total(mainItems[k]), total(mainItems[drop])]
+      if (a > b || (a === b && isPull(mainItems[k]) && !isPull(mainItems[drop]))) drop = k
+    }
     mainItems.splice(drop, 1)
   }
   while (mainItems.length > 2 && mainSeconds(mainItems) > budget) dropOne()
